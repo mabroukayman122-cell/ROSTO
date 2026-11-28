@@ -55,11 +55,12 @@ button,input,select,textarea{font:inherit}button{cursor:pointer}
 .customer-suggestion:last-child{border-bottom:0}
 .customer-suggestion:hover,.customer-suggestion:focus{background:#242a32;outline:2px solid var(--gold);outline-offset:-2px}
 .customer-suggestion small{color:#aeb6c1;font-size:11px}
-.primary,.secondary,.danger,.success{border-radius:10px;padding:11px;font-weight:bold}
+.primary,.secondary,.danger,.success,.yellow{border-radius:10px;padding:11px;font-weight:bold}
 .primary{border:0;background:linear-gradient(135deg,#b3101e,#e11d2e);color:white;box-shadow:0 4px 14px #e11d2e44}
 .secondary{border:1px solid #59616c;background:#282d34;color:white}
 .danger{border:1px solid #84323a;background:#401c20;color:#ffc5c9}
 .success{border:0;background:linear-gradient(135deg,#157a52,#22c07a);color:white}
+.yellow{border:0;background:linear-gradient(135deg,#e7b626,#f5c542);color:#211800;box-shadow:0 4px 14px #f5c54233}
 .primary:disabled{opacity:.4}
 .sum{display:flex;justify-content:space-between;align-items:center;border-top:1px dashed #555;padding-top:8px}
 .sum strong{font-size:24px;color:var(--gold)}
@@ -105,7 +106,8 @@ th{background:#272c33;color:#f4d36b;position:sticky;top:0}
 .footnote{font-size:11px;color:#9ca5b0;line-height:1.7}
 .employee-controls{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
 .employee-week{display:flex;gap:7px;align-items:center;color:#cbd0d7;font-size:12px}
-.employee-week input{background:#0c0e11;border:1px solid #48505a;color:white;border-radius:8px;padding:8px}
+.employee-week input,.employee-week select{background:#0c0e11;border:1px solid #48505a;color:white;border-radius:8px;padding:8px}
+.employee-pay-metrics{grid-template-columns:repeat(5,minmax(0,1fr))}
 .employee-actions{display:flex;gap:5px;flex-wrap:wrap}
 .employee-actions button{padding:7px 9px;font-size:11px}
 .employee-status{font-weight:700;white-space:nowrap}
@@ -117,9 +119,20 @@ th{background:#272c33;color:#f4d36b;position:sticky;top:0}
 #printArea{display:none}
 @media print{
 @page{size:80mm auto;margin:0}
+@page weeklyReport{size:A4 landscape;margin:10mm}
 html,body{background:#fff!important}
 body>*:not(#printArea){display:none!important}
 #printArea{display:block;direction:rtl;font-family:Tahoma,Arial,sans-serif;color:#000;width:76mm;margin:0 auto}
+#printArea.weekly-report{page:weeklyReport;width:auto;margin:0}
+.weekly-payroll-report{width:100%;color:#000;font-family:Tahoma,Arial,sans-serif}
+.weekly-payroll-report h1{text-align:center;font-size:20px;margin:0 0 5px}
+.weekly-payroll-report p{text-align:center;margin:0 0 12px;font-size:11px}
+.weekly-payroll-cards{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:7px;margin:12px 0}
+.weekly-payroll-card{border:1px solid #555;padding:8px;text-align:center;border-radius:6px}
+.weekly-payroll-card span{display:block;font-size:10px}
+.weekly-payroll-card b{display:block;font-size:13px;margin-top:5px}
+.weekly-payroll-table{width:100%;min-width:0;border-collapse:collapse;font-size:10px}
+.weekly-payroll-table th,.weekly-payroll-table td{border:1px solid #444;color:#000;padding:5px;text-align:right;font-size:10px}
 .tk{padding:3mm 2mm;page-break-after:always;font-size:13px;line-height:1.55;color:#000}
 .tk hr{border:0;border-top:1px dashed #000;margin:5px 0}
 .tk table{width:100%;min-width:0;border-collapse:collapse}
@@ -305,32 +318,56 @@ body>*:not(#printArea){display:none!important}
   <section class="view" id="view-employees">
     <div class="panel section">
       <div class="heading">
-        <div><h2>حضور الموظفين والحساب الأسبوعي</h2><p>سجّل الدخول والخروج، الأجر بالساعة، والسلف لكل موظف</p></div>
+        <div><h2>حضور الموظفين ومستحقاتهم الأسبوعية</h2><p>سجّل الحضور والسلف والخصومات، وتابع مستحق كل موظف حتى يوم القبض</p></div>
         <button class="primary" id="addEmployeeBtn">➕ إضافة موظف</button>
       </div>
       <div class="employee-controls">
-        <label class="employee-week">الأسبوع الذي يحتوي على التاريخ <input type="date" id="employeeWeekDate"></label>
+        <label class="employee-week">يوم القبض الأسبوعي
+          <select id="employeePayday">
+            <option value="6">السبت</option><option value="0">الأحد</option><option value="1">الإثنين</option>
+            <option value="2">الثلاثاء</option><option value="3">الأربعاء</option><option value="4">الخميس</option><option value="5">الجمعة</option>
+          </select>
+        </label>
         <span class="pill" id="employeeWeekLabel"></span>
+        <button class="secondary" id="printEmployeeWeekBtn">🖨 طباعة كشف أسبوعي</button>
+        <button class="yellow" id="settleAllEmployeesBtn">💰 قبض الكل وتصفير الأسبوع</button>
       </div>
-      <div class="cardgrid">
-        <div class="metric"><span>إجمالي ساعات الأسبوع</span><strong id="employeeWeekHours">0</strong></div>
+      <div class="cardgrid employee-pay-metrics">
+        <div class="metric"><span>إجمالي ساعات الفترة</span><strong id="employeeWeekHours">0</strong></div>
         <div class="metric"><span>الأجر المستحق</span><strong id="employeeWeekPay">0 ج.م</strong></div>
         <div class="metric"><span>السلف</span><strong id="employeeWeekAdvances">0 ج.م</strong></div>
-        <div class="metric"><span>المتبقي بعد السلف</span><strong id="employeeWeekNet">0 ج.م</strong></div>
+        <div class="metric"><span>الخصومات</span><strong id="employeeWeekDeductions">0 ج.م</strong></div>
+        <div class="metric"><span>المستحق بعد السلف والخصومات</span><strong id="employeeWeekNet">0 ج.م</strong></div>
       </div>
       <h3>الموظفون</h3>
       <div class="tablewrap">
         <table>
-          <thead><tr><th>الاسم</th><th>الوظيفة</th><th>أجر الساعة</th><th>الحالة</th><th>آخر دخول</th><th>ساعات الأسبوع</th><th>الأجر</th><th>السلف</th><th>المتبقي</th><th>إجراءات</th></tr></thead>
+          <thead><tr><th>الاسم</th><th>الوظيفة</th><th>أجر الساعة</th><th>الحالة</th><th>آخر دخول</th><th>ساعات الفترة</th><th>إجمالي ساعات الأسبوع</th><th>المستحق الأسبوعي</th><th>الأجر الإجمالي</th><th>السلف</th><th>الخصومات</th><th>إجراءات</th></tr></thead>
           <tbody id="employeeRows"></tbody>
         </table>
       </div>
     </div>
     <div class="panel section">
-      <h3>تفاصيل الدوام والسلف للأسبوع</h3>
+      <h3>ملخص ساعات الأسبوع حسب الموظف والأيام</h3>
+      <p class="footnote">ساعات الفترة في صف الموظف تُحسب من آخر تسجيل دخول وتتصفّر عند الخروج. الشيفت المكتمل يُضاف لإجمالي اليوم، وتظل ساعات كل الشيفتات محفوظة لحساب القبض. اختر تاريخًا لعرض أسبوعه.</p>
+      <div class="employee-controls">
+        <label class="employee-week">التاريخ داخل الأسبوع <input type="date" id="employeeDailyWeekDate"></label>
+        <span class="pill" id="employeeDailyWeekLabel"></span>
+        <button class="secondary" id="archiveEmployeeDataBtn">📦 أرشفة بيانات الموظفين الأقدم من سنة</button>
+      </div>
+      <p class="footnote">بعد اختيار فولدر الحفظ من تبويب الشفتات، تُزامَن إليه الساعات اليومية وإيصالات القبض. لا يحذف النظام بيانات أقدم من سنة إلا بعد نجاح أرشفتها.</p>
       <div class="tablewrap">
         <table>
-          <thead><tr><th>الموظف</th><th>النوع</th><th>وقت الدخول / التسجيل</th><th>وقت الخروج</th><th>الساعات</th><th>المبلغ</th><th>التفاصيل</th></tr></thead>
+          <thead id="employeeDailyHead"></thead>
+          <tbody id="employeeDailyRows"></tbody>
+        </table>
+      </div>
+    </div>
+    <div class="panel section">
+      <h3>تفاصيل الدوام والسلف والخصومات لفترة القبض</h3>
+      <div class="tablewrap">
+        <table>
+          <thead><tr><th>الموظف</th><th>النوع</th><th>وقت الدخول / التسجيل</th><th>وقت الخروج</th><th>الساعات</th><th>المبلغ</th><th>التفاصيل</th><th>إجراءات</th></tr></thead>
           <tbody id="employeeActivityRows"></tbody>
         </table>
       </div>
@@ -353,7 +390,7 @@ body>*:not(#printArea){display:none!important}
       </div>
       <div class="toolbar" style="border-top:1px solid var(--line);padding-top:12px;margin-top:12px">
         <button class="secondary" id="protectStorageBtn">🛡️ تفعيل حماية التخزين الدائم</button>
-        <button class="secondary" id="exportDataBtn">💾 حفظ نسخة احتياطية (منيو + مناطق + مبيعات)</button>
+        <button class="secondary" id="exportDataBtn">💾 حفظ نسخة احتياطية كاملة لهذا الجهاز</button>
         <label class="secondary" style="display:inline-flex;align-items:center;gap:6px;cursor:pointer">📂 دمج نسخة احتياطية دون حذف<input id="importDataInp" type="file" accept=".json" style="display:none"></label>
       </div>
       <div class="toolbar" style="border-top:1px solid var(--line);padding-top:12px;margin-top:12px">
@@ -516,7 +553,7 @@ let DRIVERS=(()=>{
   }catch{return[{id:"D1",name:"أحمد محمود"},{id:"D2",name:"كريم سيد"},{id:"D3",name:"مصطفى طارق"}]}
 })();
 
-let activeCat="الكل",mgrActiveCat="الكل",cart=[],curFee=null,modalAction=null,shiftUnlocked=false,autoFilledCustomer=false,selectedCustomerSnapshot=null;
+let activeCat="الكل",mgrActiveCat="الكل",cart=[],curFee=null,modalAction=null,modalCancelAction=null,shiftUnlocked=false,autoFilledCustomer=false,selectedCustomerSnapshot=null;
 
 /* قاعدة البيانات IndexedDB */
 let DBH=null,DBERR="",NEXTNO=0,INSTANCE_LOCK_RELEASE=null;
@@ -574,7 +611,9 @@ function dbSaveSale(o){
     }catch(e){toast("⚠️ فشل حفظ البيع؛ لم تتم الطباعة: "+((e&&(e.name||e.message))||"خطأ"));resolve(false)}
   });
 }
-function saveMenu(){return dbPut("menu",MENU)}
+async function saveMenu(){
+  return dbPut("menu",MENU);
+}
 function saveZones(){return dbPut("zones",ZONES)}
 function saveDrivers(){return dbPut("drivers",DRIVERS)}
 function saveSet(){return dbPut("settings",S)}
@@ -601,7 +640,7 @@ $("addCashierBtn").onclick=()=>openModal("إضافة كاشير جديد",`<labe
   renderCashierSelect();toast("تمت إضافة الكاشير "+name+" واختياره ✅");
 });
 function toast(msg){$("toast").textContent=msg;$("toast").classList.add("show");setTimeout(()=>$("toast").classList.remove("show"),2500)}
-function openModal(title,body,onOK){$("modalTitle").textContent=title;$("modalBody").innerHTML=body;modalAction=onOK;$("modal").classList.add("show")}
+function openModal(title,body,onOK,onCancel=null){$("modalTitle").textContent=title;$("modalBody").innerHTML=body;modalAction=onOK;modalCancelAction=onCancel;$("modal").classList.add("show")}
 
 async function enableStorageProtection(manual){
   try{
@@ -633,7 +672,7 @@ let state=(()=>{
   return emptyState();
 })();
 
-function emptyState(){return{shift:null,shifts:[],customers:[],orders:[],employees:[],employeeShifts:[],advances:[]}}
+function emptyState(){return{shift:null,shifts:[],customers:[],orders:[],employees:[],employeeShifts:[],advances:[],deductions:[],payrollPayments:[],paydayWeekday:6}}
 function isStarterDemoOrder(o){
   const examples={
     "RF-1001":{no:1,customer:"محمود عبد الله",total:340,items:[["نصف فرخة",150,1],["بيتزا روستو — كبير",170,1]]},
@@ -686,6 +725,19 @@ function normalizeEmployeeState(){
   if(!Array.isArray(state.employees))state.employees=[];
   if(!Array.isArray(state.employeeShifts))state.employeeShifts=[];
   if(!Array.isArray(state.advances))state.advances=[];
+  if(!Array.isArray(state.deductions))state.deductions=[];
+  if(!Array.isArray(state.payrollPayments))state.payrollPayments=[];
+  let payday=Number(state.paydayWeekday);
+  state.paydayWeekday=Number.isInteger(payday)&&payday>=0&&payday<=6?payday:6;
+}
+async function clearLegacyMenuSyncCredentials(){
+  try{
+    if(DBH)await dbReq("kv","readwrite",s=>{s.delete("menuSyncConfig");s.delete("menuSyncSession")});
+    else{
+      localStorage.removeItem("rf_fb_menuSyncConfig");
+      localStorage.removeItem("rf_fb_menuSyncSession");
+    }
+  }catch(error){toast("⚠️ تعذر حذف بيانات اتصال مزامنة المنيو القديمة: "+((error&&(error.name||error.message))||"خطأ"))}
 }
 async function persistState(){
   try{
@@ -914,6 +966,11 @@ function updateTimers(){
   });
 }
 setInterval(updateTimers,1000);
+document.addEventListener("visibilitychange",()=>{
+  if(document.hidden)return;
+  updateTimers();
+  if($("view-employees").classList.contains("active"))renderEmployees();
+});
 
 function driverName(id){let d=DRIVERS.find(x=>x.id===id);return d?d.name:""}
 function renderTracker(){
@@ -1137,74 +1194,262 @@ $("driversRows").onclick=async e=>{
   else if(b.dataset.dd!=null){let previous=DRIVERS.slice();DRIVERS.splice(+b.dataset.dd,1);if(!await saveDrivers()){DRIVERS=previous;syncDriversSelect();renderDriversMgr();return}syncDriversSelect();renderDriversMgr();renderTracker();toast("تم حذف السائق")}
 };
 
-function employeeWeekBounds(){
-  let chosen=$("employeeWeekDate").value?new Date($("employeeWeekDate").value+"T12:00:00"):new Date();
-  let start=new Date(chosen.getFullYear(),chosen.getMonth(),chosen.getDate());
-  start.setDate(start.getDate()-((start.getDay()+1)%7));
-  let end=new Date(start);end.setDate(end.getDate()+7);
+function employeePayBounds(now=new Date(),employeeId=null){
+  let weekday=Number(state.paydayWeekday);
+  let start=new Date(now.getFullYear(),now.getMonth(),now.getDate());
+  start.setHours(0,0,0,0);
+  start.setDate(start.getDate()-((start.getDay()-weekday+7)%7));
+  let end=new Date(start);
+  end.setDate(end.getDate()+7);
+  if(employeeId){
+    let lastPaid=state.payrollPayments.filter(p=>p.employeeId===employeeId).reduce((latest,p)=>Math.max(latest,new Date(p.paidAt).getTime()||0),0);
+    if(lastPaid>start.getTime()&&lastPaid<now.getTime())start=new Date(lastPaid);
+  }
   return{start,end,startMs:start.getTime(),endMs:end.getTime()};
 }
 function weekDateLabel(date){return date.toLocaleDateString("ar-EG",{day:"numeric",month:"short",year:"numeric"})}
 function employeeSessionStats(session,bounds){
   let clockIn=new Date(session.clockIn).getTime();
-  let clockOut=session.clockOut?new Date(session.clockOut).getTime():Date.now();
+  let clockOut=session.clockOut?Math.min(new Date(session.clockOut).getTime(),Date.now()):Date.now();
   let elapsed=Math.max(0,Math.min(clockOut,bounds.endMs)-Math.max(clockIn,bounds.startMs));
   let hours=elapsed/3600000;
   return{hours,pay:hours*(Number(session.hourlyRate)||0)};
 }
 function employeeAdvanceTotal(employeeId,bounds){
-  return state.advances.filter(a=>a.employeeId===employeeId&&new Date(a.date).getTime()>=bounds.startMs&&new Date(a.date).getTime()<bounds.endMs)
+  return state.advances.filter(a=>a.employeeId===employeeId&&!a.settledAt&&new Date(a.date).getTime()>=bounds.startMs&&new Date(a.date).getTime()<bounds.endMs)
     .reduce((sum,a)=>sum+(Number(a.amount)||0),0);
+}
+function employeeDeductionTotal(employeeId,bounds){
+  return state.deductions.filter(d=>d.employeeId===employeeId&&new Date(d.date).getTime()>=bounds.startMs&&new Date(d.date).getTime()<bounds.endMs)
+    .reduce((sum,d)=>sum+(Number(d.amount)||0),0);
 }
 function employeeWeekStats(employeeId,bounds){
   let sessions=state.employeeShifts.filter(s=>s.employeeId===employeeId);
   let totals=sessions.reduce((sum,s)=>{let part=employeeSessionStats(s,bounds);sum.hours+=part.hours;sum.pay+=part.pay;return sum},{hours:0,pay:0});
   totals.advances=employeeAdvanceTotal(employeeId,bounds);
-  totals.net=totals.pay-totals.advances;
+  totals.deductions=employeeDeductionTotal(employeeId,bounds);
+  totals.net=totals.pay-totals.advances-totals.deductions;
   return totals;
+}
+function sessionDailyHours(sessions,bounds,now=Date.now(),includeOpen=false){
+  let days=new Map();
+  sessions.forEach(session=>{
+    if(!session.clockOut&&!includeOpen)return;
+    let start=Math.max(new Date(session.clockIn).getTime(),bounds.startMs);
+    let end=Math.min(session.clockOut?new Date(session.clockOut).getTime():now,bounds.endMs,now);
+    while(start<end){
+      let date=new Date(start);
+      let key=[date.getFullYear(),String(date.getMonth()+1).padStart(2,"0"),String(date.getDate()).padStart(2,"0")].join("-");
+      let dayEnd=new Date(date.getFullYear(),date.getMonth(),date.getDate()+1).getTime();
+      let segmentEnd=Math.min(end,dayEnd);
+      days.set(key,(days.get(key)||0)+(segmentEnd-start)/3600000);
+      start=segmentEnd;
+    }
+  });
+  return days;
+}
+function employeeDailyHours(employeeId,bounds,now=Date.now()){
+  return sessionDailyHours(state.employeeShifts.filter(s=>s.employeeId===employeeId),bounds,now);
+}
+function employeeWorkDayCount(employeeId,bounds,now=Date.now()){
+  return sessionDailyHours(state.employeeShifts.filter(s=>s.employeeId===employeeId),bounds,now,true).size;
+}
+function latestEmployeePayment(employeeId){
+  return state.payrollPayments.filter(p=>p.employeeId===employeeId).sort((a,b)=>new Date(b.paidAt)-new Date(a.paidAt))[0]||null;
 }
 function employeeTime(value){return value?new Date(value).toLocaleString("ar-EG",{day:"numeric",month:"short",hour:"2-digit",minute:"2-digit"}):"—"}
 function employeeHours(value){return Number(value||0).toLocaleString("en-US",{minimumFractionDigits:2,maximumFractionDigits:2})}
+function employeeDateTimeInput(value){
+  if(!value)return"";
+  let date=new Date(value);
+  if(!Number.isFinite(date.getTime()))return"";
+  let pad=n=>String(n).padStart(2,"0");
+  return date.getFullYear()+"-"+pad(date.getMonth()+1)+"-"+pad(date.getDate())+"T"+pad(date.getHours())+":"+pad(date.getMinutes());
+}
 function renderEmployees(){
-  if(!$ ("employeeWeekDate").value){let now=new Date();$("employeeWeekDate").value=[now.getFullYear(),String(now.getMonth()+1).padStart(2,"0"),String(now.getDate()).padStart(2,"0")].join("-")}
-  let bounds=employeeWeekBounds();
-  $("employeeWeekLabel").textContent=weekDateLabel(bounds.start)+" - "+weekDateLabel(new Date(bounds.endMs-1));
-  let totals=state.employees.reduce((sum,emp)=>{let stats=employeeWeekStats(emp.id,bounds);sum.hours+=stats.hours;sum.pay+=stats.pay;sum.advances+=stats.advances;return sum},{hours:0,pay:0,advances:0});
+  $("employeePayday").value=String(state.paydayWeekday);
+  let bounds=employeePayBounds();
+  $("employeeWeekLabel").textContent="الفترة: "+weekDateLabel(bounds.start)+" - "+weekDateLabel(new Date(bounds.endMs-1));
+  let totals=state.employees.reduce((sum,emp)=>{let stats=employeeWeekStats(emp.id,employeePayBounds(new Date(),emp.id));sum.hours+=stats.hours;sum.pay+=stats.pay;sum.advances+=stats.advances;sum.deductions+=stats.deductions;return sum},{hours:0,pay:0,advances:0,deductions:0});
   $("employeeWeekHours").textContent=employeeHours(totals.hours)+" ساعة";
   $("employeeWeekPay").textContent=money(totals.pay);
   $("employeeWeekAdvances").textContent=money(totals.advances);
-  $("employeeWeekNet").textContent=money(totals.pay-totals.advances);
+  $("employeeWeekDeductions").textContent=money(totals.deductions);
+  $("employeeWeekNet").textContent=money(totals.pay-totals.advances-totals.deductions);
   $("employeeRows").innerHTML=state.employees.map(emp=>{
+    let employeeBounds=employeePayBounds(new Date(),emp.id);
     let activeShift=state.employeeShifts.find(s=>s.employeeId===emp.id&&!s.clockOut);
     let lastShift=state.employeeShifts.filter(s=>s.employeeId===emp.id).sort((a,b)=>new Date(b.clockIn)-new Date(a.clockIn))[0];
-    let stats=employeeWeekStats(emp.id,bounds);
+    let stats=employeeWeekStats(emp.id,employeeBounds);
+    let currentShiftHours=activeShift?Math.max(0,(Date.now()-new Date(activeShift.clockIn).getTime())/3600000):0;
+    let lastPayment=latestEmployeePayment(emp.id);
+    let hasCurrentAmount=stats.hours>0||stats.advances>0||stats.deductions>0;
+    let payButton=hasCurrentAmount
+      ?`<button class="success" data-employee-action="pay" data-employee-id="${esc(emp.id)}">قبض وطباعة</button>`
+      :lastPayment
+        ?`<button class="secondary" data-employee-action="reprint" data-payment-id="${esc(lastPayment.id)}">إعادة طباعة الإيصال</button>`
+        :`<button class="secondary" disabled>لا توجد مستحقات</button>`;
     return `<tr>
       <td><b>${esc(emp.name)}</b></td><td>${esc(emp.role||"—")}</td><td>${money(emp.hourlyRate)} / ساعة</td>
       <td class="employee-status ${activeShift?"working":"off"}">${activeShift?"على رأس العمل":emp.active===false?"غير نشط":"خارج العمل"}</td>
-      <td>${lastShift?employeeTime(lastShift.clockIn):"—"}</td><td>${employeeHours(stats.hours)}</td>
-      <td>${money(stats.pay)}</td><td>${money(stats.advances)}</td><td><b>${money(stats.net)}</b></td>
+      <td>${lastShift?employeeTime(lastShift.clockIn):"—"}</td><td>${employeeHours(currentShiftHours)}</td>
+      <td>${employeeHours(stats.hours)}</td><td><b>${money(stats.net)}</b></td>
+      <td>${money(stats.pay)}</td><td>${money(stats.advances)}</td><td>${money(stats.deductions)}</td>
       <td><div class="employee-actions">
         <button class="${activeShift?"danger":"success"}" data-employee-action="clock" data-employee-id="${esc(emp.id)}" ${!activeShift&&emp.active===false?"disabled":""}>${activeShift?"تسجيل خروج":"تسجيل دخول"}</button>
         <button class="secondary" data-employee-action="advance" data-employee-id="${esc(emp.id)}">سلفة</button>
+        <button class="secondary" data-employee-action="deduction" data-employee-id="${esc(emp.id)}">خصم</button>
+        <button class="danger" data-employee-action="settle" data-employee-id="${esc(emp.id)}">تصفير السلف</button>
+        ${payButton}
         <button class="secondary" data-employee-action="edit" data-employee-id="${esc(emp.id)}">تعديل</button>
       </div></td>
     </tr>`;
-  }).join("")||'<tr><td colspan="10">أضف الموظفين لبدء تسجيل الحضور والحساب الأسبوعي</td></tr>';
+  }).join("")||'<tr><td colspan="12">أضف الموظفين لبدء تسجيل الحضور ومتابعة مستحقاتهم</td></tr>';
   let activity=[];
   state.employeeShifts.forEach(session=>{
-    let part=employeeSessionStats(session,bounds);
+    let sessionBounds=employeePayBounds(new Date(),session.employeeId);
+    let part=employeeSessionStats(session,sessionBounds);
     if(part.hours<=0)return;
     let emp=state.employees.find(x=>x.id===session.employeeId);
-    activity.push({date:session.clockIn,html:`<tr><td>${esc(emp?.name||"موظف محذوف")}</td><td>دوام</td><td>${employeeTime(session.clockIn)}</td><td>${session.clockOut?employeeTime(session.clockOut):"مستمر الآن"}</td><td>${employeeHours(part.hours)}</td><td>${money(part.pay)}</td><td>أجر الساعة وقت الدخول: ${money(session.hourlyRate)}</td></tr>`});
+    activity.push({date:session.clockIn,html:`<tr><td>${esc(emp?.name||"موظف محذوف")}</td><td>دوام</td><td>${employeeTime(session.clockIn)}</td><td>${session.clockOut?employeeTime(session.clockOut):"مستمر الآن"}</td><td>${employeeHours(part.hours)}</td><td>${money(part.pay)}</td><td>أجر الساعة وقت الدخول: ${money(session.hourlyRate)}</td><td><button class="secondary" data-session-action="edit" data-session-id="${esc(session.id)}">تعديل الوقت</button></td></tr>`});
   });
   state.advances.forEach(advance=>{
     let time=new Date(advance.date).getTime();
-    if(time<bounds.startMs||time>=bounds.endMs)return;
+    let advanceBounds=employeePayBounds(new Date(),advance.employeeId);
+    if(time<advanceBounds.startMs||time>=advanceBounds.endMs)return;
     let emp=state.employees.find(x=>x.id===advance.employeeId);
-    activity.push({date:advance.date,html:`<tr><td>${esc(emp?.name||"موظف محذوف")}</td><td style="color:#fca5a5">سلفة</td><td>${employeeTime(advance.date)}</td><td>—</td><td>—</td><td>${money(-advance.amount)}</td><td>${esc(advance.note||"—")}</td></tr>`});
+    activity.push({date:advance.date,html:`<tr><td>${esc(emp?.name||"موظف محذوف")}</td><td style="color:#fca5a5">سلفة</td><td>${employeeTime(advance.date)}</td><td>—</td><td>—</td><td>${advance.settledAt?"—":money(-advance.amount)}</td><td>${esc(advance.note||"—")}${advance.settledAt?" · تمت التسوية":""}</td><td>${advance.settledAt?"—":`<button class="secondary" data-advance-action="edit" data-advance-id="${esc(advance.id)}">تعديل</button>`}</td></tr>`});
+  });
+  state.deductions.forEach(deduction=>{
+    let time=new Date(deduction.date).getTime();
+    let deductionBounds=employeePayBounds(new Date(),deduction.employeeId);
+    if(time<deductionBounds.startMs||time>=deductionBounds.endMs)return;
+    let emp=state.employees.find(x=>x.id===deduction.employeeId);
+    activity.push({date:deduction.date,html:`<tr><td>${esc(emp?.name||"موظف محذوف")}</td><td style="color:#fca5a5">خصم</td><td>${employeeTime(deduction.date)}</td><td>—</td><td>—</td><td>${money(-deduction.amount)}</td><td>${esc(deduction.note||"—")}</td><td><button class="secondary" data-deduction-action="edit" data-deduction-id="${esc(deduction.id)}">تعديل</button></td></tr>`});
   });
   activity.sort((a,b)=>new Date(b.date)-new Date(a.date));
-  $("employeeActivityRows").innerHTML=activity.map(x=>x.html).join("")||'<tr><td colspan="7">لا توجد حركات في هذا الأسبوع</td></tr>';
+  $("employeeActivityRows").innerHTML=activity.map(x=>x.html).join("")||'<tr><td colspan="8">لا توجد حركات في فترة القبض الحالية</td></tr>';
+  renderEmployeeDailyRows();
+}
+function printEmployeeWeeklyReport(){
+  let now=new Date(),bounds=employeePayBounds(now);
+  let rows=state.employees.map(employee=>{
+    let employeeBounds=employeePayBounds(now,employee.id);
+    return{
+      employee,
+      stats:employeeWeekStats(employee.id,employeeBounds),
+      workdays:employeeWorkDayCount(employee.id,employeeBounds,now.getTime())
+    };
+  });
+  let totals=rows.reduce((sum,row)=>{
+    sum.hours+=row.stats.hours;sum.pay+=row.stats.pay;
+    sum.advances+=row.stats.advances;sum.deductions+=row.stats.deductions;
+    return sum;
+  },{hours:0,pay:0,advances:0,deductions:0});
+  let cards=[
+    ["إجمالي الساعات",employeeHours(totals.hours)+" ساعة"],
+    ["الأجر الإجمالي",money(totals.pay)],
+    ["السلف",money(totals.advances)],
+    ["الخصومات",money(totals.deductions)],
+    ["صافي المستحق",money(totals.pay-totals.advances-totals.deductions)]
+  ];
+  $("printArea").classList.add("weekly-report");
+  $("printArea").innerHTML=`<div class="weekly-payroll-report">
+    <h1>كشف المستحقات الأسبوعية</h1>
+    <p>الفترة: ${weekDateLabel(bounds.start)} - ${weekDateLabel(new Date(bounds.endMs-1))} · تاريخ الطباعة: ${weekDateLabel(now)}</p>
+    <div class="weekly-payroll-cards">${cards.map(([label,value])=>`<div class="weekly-payroll-card"><span>${label}</span><b>${value}</b></div>`).join("")}</div>
+    <table class="weekly-payroll-table">
+      <thead><tr><th>الموظف</th><th>أيام العمل</th><th>إجمالي الساعات</th><th>الأجر الإجمالي</th><th>السلف</th><th>الخصومات</th><th>المستحق الأسبوعي</th></tr></thead>
+      <tbody>${rows.map(({employee,stats,workdays})=>`<tr><td>${esc(employee.name)}</td><td>${workdays}</td><td>${employeeHours(stats.hours)}</td><td>${money(stats.pay)}</td><td>${money(stats.advances)}</td><td>${money(stats.deductions)}</td><td><b>${money(stats.net)}</b></td></tr>`).join("")||'<tr><td colspan="7">لا يوجد موظفون مسجلون</td></tr>'}</tbody>
+    </table>
+  </div>`;
+  window.addEventListener("afterprint",()=>$("printArea").classList.remove("weekly-report"),{once:true});
+  schedulePrint();
+}
+function createEmployeePayrollPayment(employee,paidAt){
+  let bounds=employeePayBounds(paidAt,employee.id),stats=employeeWeekStats(employee.id,bounds);
+  if(stats.hours<=0&&stats.advances<=0&&stats.deductions<=0)return null;
+  return{
+    id:"PAY-"+paidAt.getTime()+"-"+Math.random().toString(36).slice(2,7),
+    employeeId:employee.id,employeeName:employee.name,
+    periodStart:new Date(bounds.startMs).toISOString(),paidAt:paidAt.toISOString(),
+    workdays:employeeWorkDayCount(employee.id,bounds,paidAt.getTime()),hours:stats.hours,pay:stats.pay,
+    advances:stats.advances,deductions:stats.deductions,net:stats.net
+  };
+}
+function employeePayrollTotals(payments){
+  return payments.reduce((sum,payment)=>{
+    sum.hours+=payment.hours;sum.pay+=payment.pay;
+    sum.advances+=payment.advances;sum.deductions+=payment.deductions;
+    return sum;
+  },{hours:0,pay:0,advances:0,deductions:0});
+}
+function employeePayrollBatchModal(){
+  let previewAt=new Date();
+  let preview=state.employees.map(employee=>createEmployeePayrollPayment(employee,previewAt)).filter(Boolean);
+  if(!preview.length)return toast("لا توجد مستحقات حالية لتسجيلها للموظفين");
+  let totals=employeePayrollTotals(preview);
+  openModal("قبض وتصفير مستحقات جميع الموظفين",`
+    <p>سيُسجل القبض لـ <b>${preview.length}</b> موظف، مع حفظ إيصال مستقل لكل موظف.</p>
+    <div class="cardgrid" style="grid-template-columns:repeat(2,minmax(0,1fr))">
+      <div class="metric"><span>إجمالي الساعات</span><strong>${employeeHours(totals.hours)} ساعة</strong></div>
+      <div class="metric"><span>الأجر الإجمالي</span><strong>${money(totals.pay)}</strong></div>
+      <div class="metric"><span>السلف</span><strong>${money(totals.advances)}</strong></div>
+      <div class="metric"><span>الخصومات</span><strong>${money(totals.deductions)}</strong></div>
+      <div class="metric"><span>صافي المستحق</span><strong>${money(totals.pay-totals.advances-totals.deductions)}</strong></div>
+    </div>
+    <p>سجلات الحضور وساعات الشيفتات لن تُحذف. الذي سيبدأ من الصفر هو حساب الفترة لكل موظف بعد تسجيل القبض. الشيفت المفتوح يستمر، وتُحسب ساعاته التالية في الفترة الجديدة.</p>
+    <p class="footnote">أكد فقط بعد صرف المبالغ فعلًا. الموظفون الذين ليس لهم مستحقات لن يُسجل لهم إيصال.</p>
+  `,async()=>{
+    let paidAt=new Date();
+    let payments=state.employees.map(employee=>createEmployeePayrollPayment(employee,paidAt)).filter(Boolean);
+    if(!payments.length)return toast("لا توجد مستحقات حالية لتسجيلها للموظفين");
+    let paymentIds=new Set(payments.map(payment=>payment.id));
+    state.payrollPayments.push(...payments);
+    if(!await persistState()){
+      state.payrollPayments=state.payrollPayments.filter(payment=>!paymentIds.has(payment.id));
+      renderEmployees();
+      return;
+    }
+    renderEmployees();
+    printEmployeePayrollBatch(payments);
+    let folderSaved=!DIRH||await saveEmployeeYearLedger(paidAt.getFullYear(),true);
+    toast(folderSaved
+      ?"تم تسجيل قبض "+payments.length+" موظف وحفظ إيصالاتهم ✅"
+      :"تم تسجيل القبض محليًا، لكن تعذر تحديث أرشيف الفولدر");
+  });
+}
+$("settleAllEmployeesBtn").onclick=employeePayrollBatchModal;
+$("printEmployeeWeekBtn").onclick=printEmployeeWeeklyReport;
+function renderEmployeeDailyRows(){
+  $("employeeDailyWeekDate").onchange=renderEmployeeDailyRows;
+  if(!$("employeeDailyWeekDate").value){
+    let now=new Date();
+    $("employeeDailyWeekDate").value=[now.getFullYear(),String(now.getMonth()+1).padStart(2,"0"),String(now.getDate()).padStart(2,"0")].join("-");
+  }
+  let chosen=new Date($("employeeDailyWeekDate").value+"T12:00:00");
+  let bounds=employeePayBounds(chosen),dates=[];
+  for(let offset=0;offset<7;offset++){
+    let date=new Date(bounds.start);
+    date.setDate(date.getDate()+offset);
+    dates.push(date);
+  }
+  $("employeeDailyWeekLabel").textContent="الأسبوع: "+weekDateLabel(bounds.start)+" - "+weekDateLabel(new Date(bounds.endMs-1));
+  $("employeeDailyHead").innerHTML="<tr><th>الموظف</th>"+dates.map(date=>`<th>${date.toLocaleDateString("ar-EG",{weekday:"short",day:"numeric",month:"short"})}</th>`).join("")+"<th>إجمالي الأسبوع</th></tr>";
+  if(!state.employees.length){
+    $("employeeDailyRows").innerHTML='<tr><td colspan="9">أضف موظفين وسجّل حضورهم لعرض الساعات اليومية</td></tr>';
+    return;
+  }
+  let nowMs=Date.now(),employees=state.employees.slice().sort((a,b)=>a.name.localeCompare(b.name,"ar"));
+  $("employeeDailyRows").innerHTML=employees.map(employee=>{
+    let dailyHours=employeeDailyHours(employee.id,bounds,nowMs);
+    let values=dates.map(date=>{
+      let key=[date.getFullYear(),String(date.getMonth()+1).padStart(2,"0"),String(date.getDate()).padStart(2,"0")].join("-");
+      return dailyHours.get(key)||0;
+    });
+    let total=values.reduce((sum,hours)=>sum+hours,0);
+    return `<tr><td><b>${esc(employee.name)}</b></td>${values.map(hours=>`<td>${employeeHours(hours)} ساعة</td>`).join("")}<td><b>${employeeHours(total)} ساعة</b></td></tr>`;
+  }).join("");
 }
 function employeeModal(employeeId){
   let original=state.employees.find(x=>x.id===employeeId),isNew=!original;
@@ -1236,23 +1481,165 @@ function employeeAdvanceModal(employee){
     let advance={id:"ADV-"+Date.now(),employeeId:employee.id,amount,date:new Date().toISOString(),note};
     state.advances.push(advance);
     if(!await persistState()){state.advances=state.advances.filter(x=>x!==advance);renderEmployees();return}
-    renderEmployees();toast("تم تسجيل السلفة وخصمها من حساب الأسبوع ✅");
+    renderEmployees();toast("تم تسجيل السلفة وخصمها من مستحقات فترة القبض ✅");
+  });
+}
+function employeeAdvanceEditModal(advance){
+  openModal("تعديل السلفة",`
+    <label class="field">المبلغ (ج.م)<input id="editAdvanceAmount" type="number" min="0.01" step="0.01" value="${Number(advance.amount)||0}"></label>
+    <label class="field">التاريخ والوقت<input id="editAdvanceDate" type="datetime-local" value="${employeeDateTimeInput(advance.date)}"></label>
+    <label class="field">ملاحظة<input id="editAdvanceNote" maxlength="120" value="${esc(advance.note||"")}"></label>
+  `,async()=>{
+    let amount=Number($("editAdvanceAmount").value),date=new Date($("editAdvanceDate").value);
+    if(!Number.isFinite(amount)||amount<=0||!$("editAdvanceDate").value||!Number.isFinite(date.getTime())){toast("راجع مبلغ السلفة وتاريخها");return}
+    let previous={amount:advance.amount,date:advance.date,note:advance.note};
+    advance.amount=amount;advance.date=date.toISOString();advance.note=$("editAdvanceNote").value.trim();
+    if(!await persistState()){Object.assign(advance,previous);renderEmployees();return}
+    renderEmployees();toast("تم تعديل السلفة ✅");
+  });
+}
+function employeeDeductionModal(employee){
+  openModal("تسجيل خصم لـ "+employee.name,`
+    <label class="field">مبلغ الخصم (ج.م)<input id="employeeDeductionAmount" type="number" min="0.01" step="0.01" placeholder="مثال: 50"></label>
+    <label class="field">ملاحظة / سبب الخصم<input id="employeeDeductionNote" maxlength="120" placeholder="اختياري"></label>
+  `,async()=>{
+    let amount=Number($("employeeDeductionAmount").value),note=$("employeeDeductionNote").value.trim();
+    if(!Number.isFinite(amount)||amount<=0){toast("اكتب مبلغ خصم صحيح");return}
+    let deduction={id:"DED-"+Date.now(),employeeId:employee.id,amount,date:new Date().toISOString(),note};
+    state.deductions.push(deduction);
+    if(!await persistState()){state.deductions=state.deductions.filter(x=>x!==deduction);renderEmployees();return}
+    renderEmployees();toast("تم تسجيل الخصم وخصمه من مستحقات الأسبوع ✅");
+  });
+}
+function employeeDeductionEditModal(deduction){
+  openModal("تعديل الخصم",`
+    <label class="field">المبلغ (ج.م)<input id="editDeductionAmount" type="number" min="0.01" step="0.01" value="${Number(deduction.amount)||0}"></label>
+    <label class="field">التاريخ والوقت<input id="editDeductionDate" type="datetime-local" value="${employeeDateTimeInput(deduction.date)}"></label>
+    <label class="field">ملاحظة / سبب الخصم<input id="editDeductionNote" maxlength="120" value="${esc(deduction.note||"")}"></label>
+  `,async()=>{
+    let amount=Number($("editDeductionAmount").value),date=new Date($("editDeductionDate").value);
+    if(!Number.isFinite(amount)||amount<=0||!$("editDeductionDate").value||!Number.isFinite(date.getTime())){toast("راجع مبلغ الخصم وتاريخه");return}
+    let previous={amount:deduction.amount,date:deduction.date,note:deduction.note};
+    deduction.amount=amount;deduction.date=date.toISOString();deduction.note=$("editDeductionNote").value.trim();
+    if(!await persistState()){Object.assign(deduction,previous);renderEmployees();return}
+    renderEmployees();toast("تم تعديل الخصم ✅");
+  });
+}
+function employeeSessionEditModal(session){
+  openModal("تعديل وقت الحضور والانصراف",`
+    <label class="field">وقت الدخول<input id="editSessionIn" type="datetime-local" value="${employeeDateTimeInput(session.clockIn)}"></label>
+    <label class="field">وقت الخروج (اتركه فارغًا إذا كان الدوام مستمرًا)<input id="editSessionOut" type="datetime-local" value="${employeeDateTimeInput(session.clockOut)}"></label>
+  `,async()=>{
+    let clockIn=new Date($("editSessionIn").value),outValue=$("editSessionOut").value,clockOut=outValue?new Date(outValue):null;
+    if(!$("editSessionIn").value||!Number.isFinite(clockIn.getTime())||(clockOut&&!Number.isFinite(clockOut.getTime()))||(clockOut&&clockOut<clockIn)){toast("راجع أوقات الدخول والخروج");return}
+    let previous={clockIn:session.clockIn,clockOut:session.clockOut};
+    session.clockIn=clockIn.toISOString();session.clockOut=clockOut?clockOut.toISOString():null;
+    if(!await persistState()){Object.assign(session,previous);renderEmployees();return}
+    let years=new Set([new Date(previous.clockIn).getFullYear(),clockIn.getFullYear()]);
+    if(previous.clockOut)years.add(new Date(previous.clockOut).getFullYear());
+    if(clockOut)years.add(clockOut.getFullYear());
+    let folderSaved=true;
+    for(let year of years)if(!await saveEmployeeYearLedger(year,true))folderSaved=false;
+    renderEmployees();
+    toast(folderSaved?"تم تعديل أوقات الدوام ✅":"تم تعديل الأوقات في النظام، لكن تعذر تحديث ملف الفولدر");
+  });
+}
+function settleEmployeeAdvances(employee,bounds){
+  let outstanding=state.advances.filter(a=>a.employeeId===employee.id&&!a.settledAt&&new Date(a.date).getTime()>=bounds.startMs&&new Date(a.date).getTime()<bounds.endMs);
+  if(!outstanding.length)return toast("لا توجد سلف غير مسددة في فترة القبض الحالية");
+  let total=outstanding.reduce((sum,a)=>sum+(Number(a.amount)||0),0);
+  openModal("تصفير سلف "+employee.name,`<p>سيتم تسوية سلف بقيمة <b>${money(total)}</b> واستبعادها من المستحقات. سيبقى سجلها محفوظًا.</p>`,async()=>{
+    let settledAt=new Date().toISOString();
+    outstanding.forEach(a=>a.settledAt=settledAt);
+    if(!await persistState()){outstanding.forEach(a=>delete a.settledAt);renderEmployees();return}
+    renderEmployees();toast("تمت تسوية السلف وحفظ سجلها ✅");
+  });
+}
+function employeePayrollReceiptHTML(payment){
+  return `<div class="tk">
+    <div class="tc big">إيصال قبض مستحقات أسبوعية</div><hr>
+    <div><b>اسم الموظف:</b> ${esc(payment.employeeName)}</div>
+    <div><b>فترة الحساب:</b> ${weekDateLabel(new Date(payment.periodStart))} - ${weekDateLabel(new Date(payment.paidAt))}</div>
+    <div><b>تاريخ القبض:</b> ${employeeTime(payment.paidAt)}</div><hr>
+    <table>
+      <tr><td>أيام العمل</td><td>${payment.workdays} يوم</td></tr>
+      <tr><td>ساعات العمل</td><td>${employeeHours(payment.hours)} ساعة</td></tr>
+      <tr><td>إجمالي الأجر</td><td>${money(payment.pay)}</td></tr>
+      <tr><td>السلف</td><td>${money(-payment.advances)}</td></tr>
+      <tr><td>الخصومات</td><td>${money(-payment.deductions)}</td></tr>
+    </table><hr>
+    <div class="rw big"><b>الصافي</b><b>${money(payment.net)}</b></div>
+    <div class="rw"><span>المبلغ المصروف</span><span>${money(Math.max(0,payment.net))}</span></div>
+    <div style="margin-top:12px">توقيع الموظف: __________________</div>
+  </div>`;
+}
+function printEmployeePayrollReceipt(payment){
+  $("printArea").classList.remove("weekly-report");
+  $("printArea").innerHTML=employeePayrollReceiptHTML(payment);
+  schedulePrint();
+}
+function printEmployeePayrollBatch(payments){
+  $("printArea").classList.remove("weekly-report");
+  $("printArea").innerHTML=payments.map(employeePayrollReceiptHTML).join("");
+  schedulePrint();
+}
+function employeePayrollModal(employee){
+  let preview=createEmployeePayrollPayment(employee,new Date());
+  if(!preview)return toast("لا توجد مستحقات جديدة لهذا الموظف");
+  openModal("تأكيد قبض "+employee.name,`
+    <p>أيام العمل: <b>${preview.workdays}</b> · ساعات العمل: <b>${employeeHours(preview.hours)}</b></p>
+    <p>الأجر: <b>${money(preview.pay)}</b> · السلف: <b>${money(preview.advances)}</b> · الخصومات: <b>${money(preview.deductions)}</b></p>
+    <p>الصافي: <b>${money(preview.net)}</b></p>
+    <p>بالتأكيد سيُحفظ الإيصال ويبدأ حساب هذا الموظف من الصفر. إذا كان الصافي بالسالب فلن يُرحّل للأسبوع التالي.</p>
+  `,async()=>{
+    let payment=createEmployeePayrollPayment(employee,new Date());
+    if(!payment)return toast("لا توجد مستحقات جديدة لهذا الموظف");
+    state.payrollPayments.push(payment);
+    if(!await persistState()){state.payrollPayments=state.payrollPayments.filter(x=>x!==payment);renderEmployees();return}
+    renderEmployees();
+    printEmployeePayrollReceipt(payment);
+    let folderSaved=await saveEmployeeYearLedger(new Date(payment.paidAt).getFullYear(),true);
+    toast(!folderSaved
+      ?"تم تسجيل القبض في النظام، لكن لم يُحفظ ملخصه في الفولدر"
+      :payment.net<0?"تم إقفال الحساب وتصفيره دون ترحيل العجز":"تم تسجيل القبض وحفظ الإيصال ✅");
   });
 }
 $("addEmployeeBtn").onclick=()=>employeeModal(null);
-$("employeeWeekDate").onchange=renderEmployees;
+$("archiveEmployeeDataBtn").onclick=()=>archiveExpiredEmployeeData(true);
+$("employeePayday").onchange=async()=>{
+  let value=Number($("employeePayday").value);
+  if(!Number.isInteger(value)||value<0||value>6){$("employeePayday").value=String(state.paydayWeekday);toast("اختر يومًا صحيحًا للقبض");return}
+  let previous=state.paydayWeekday;state.paydayWeekday=value;
+  if(!await persistState()){state.paydayWeekday=previous;$("employeePayday").value=String(previous);return}
+  renderEmployees();toast("تم حفظ يوم القبض الأسبوعي وتحديث الحسابات ✅");
+};
 $("employeeRows").onclick=async e=>{
   let button=e.target.closest("button[data-employee-action]");if(!button)return;
+  if(button.dataset.employeeAction==="reprint"){
+    let payment=state.payrollPayments.find(x=>x.id===button.dataset.paymentId);
+    if(payment){printEmployeePayrollReceipt(payment);toast("تمت إعادة طباعة آخر إيصال ✅")}
+    return;
+  }
   let employee=state.employees.find(x=>x.id===button.dataset.employeeId);if(!employee)return;
   if(button.dataset.employeeAction==="edit"){employeeModal(employee.id);return}
   if(button.dataset.employeeAction==="advance"){employeeAdvanceModal(employee);return}
+  if(button.dataset.employeeAction==="deduction"){employeeDeductionModal(employee);return}
+  if(button.dataset.employeeAction==="settle"){settleEmployeeAdvances(employee,employeePayBounds(new Date(),employee.id));return}
+  if(button.dataset.employeeAction==="pay"){employeePayrollModal(employee);return}
   if(button.dataset.employeeAction==="clock"){
     let openShift=state.employeeShifts.find(x=>x.employeeId===employee.id&&!x.clockOut);
     if(!openShift&&employee.active===false)return;
     if(openShift){
       let previous=openShift.clockOut;openShift.clockOut=new Date().toISOString();
       if(!await persistState()){openShift.clockOut=previous;renderEmployees();return}
-      toast("تم تسجيل خروج "+employee.name+" ✅");
+      renderEmployees();
+      let affectedYears=new Set([new Date(openShift.clockIn).getFullYear(),new Date(openShift.clockOut).getFullYear()]);
+      let folderSaved=true;
+      for(let year of affectedYears)if(!await saveEmployeeYearLedger(year,true))folderSaved=false;
+      if(folderSaved)await archiveExpiredEmployeeData(false);
+      toast(folderSaved
+        ?"تم تسجيل خروج "+employee.name+" وحفظ ساعات اليوم في الفولدر ✅"
+        :"تم تسجيل الخروج في النظام، لكن لم تُحفظ ساعات اليوم في الفولدر");
     }else{
       let session={id:"ATT-"+Date.now(),employeeId:employee.id,clockIn:new Date().toISOString(),clockOut:null,hourlyRate:Number(employee.hourlyRate)||0};
       state.employeeShifts.push(session);
@@ -1260,6 +1647,16 @@ $("employeeRows").onclick=async e=>{
       toast("تم تسجيل دخول "+employee.name+" ✅");
     }
     renderEmployees();
+  }
+};
+$("employeeActivityRows").onclick=e=>{
+  let button=e.target.closest("button");if(!button)return;
+  if(button.dataset.sessionAction==="edit"){
+    let session=state.employeeShifts.find(x=>x.id===button.dataset.sessionId);if(session)employeeSessionEditModal(session);
+  }else if(button.dataset.advanceAction==="edit"){
+    let advance=state.advances.find(x=>x.id===button.dataset.advanceId);if(advance&&!advance.settledAt)employeeAdvanceEditModal(advance);
+  }else if(button.dataset.deductionAction==="edit"){
+    let deduction=state.deductions.find(x=>x.id===button.dataset.deductionId);if(deduction)employeeDeductionEditModal(deduction);
   }
 };
 setInterval(()=>{if($("view-employees").classList.contains("active"))renderEmployees()},60000);
@@ -1338,6 +1735,8 @@ $("importDataInp").onchange=async e=>{
         employees:mergeBy(state.employees||[],d.state.employees||[],x=>x.id),
         employeeShifts:mergeBy(state.employeeShifts||[],d.state.employeeShifts||[],x=>x.id),
         advances:mergeBy(state.advances||[],d.state.advances||[],x=>x.id),
+        deductions:mergeBy(state.deductions||[],d.state.deductions||[],x=>x.id),
+        payrollPayments:mergeBy(state.payrollPayments||[],d.state.payrollPayments||[],x=>x.id),
       orders:mergeBy(state.orders||[],d.state.orders,x=>x.id)
     };
     let orderIds=new Set((state.orders||[]).map(o=>o.id));
@@ -1433,8 +1832,14 @@ $("type").onchange=()=>{
 };
 $("discount").oninput=renderCart;
 $("finish").onclick=finishSale;
-$("modalCancel").onclick=()=>$("modal").classList.remove("show");
-$("modalOK").onclick=()=>{let f=modalAction;$("modal").classList.remove("show");if(f)f()};
+$("modalCancel").onclick=()=>{
+  let cancel=modalCancelAction;modalAction=null;modalCancelAction=null;$("modal").classList.remove("show");
+  if(cancel)cancel();
+};
+$("modalOK").onclick=()=>{
+  let action=modalAction;modalAction=null;modalCancelAction=null;$("modal").classList.remove("show");
+  if(action)action();
+};
 
 syncDriversSelect();
 /* ====== الطباعة ====== */
@@ -1479,6 +1884,7 @@ function kitchenList(o){
 }
 function kitchenHTML(o){return kitchenList(o).join("")}
 function printOrder(o){
+  $("printArea").classList.remove("weekly-report");
   let h=(S.printReceipt!==false?receiptHTML(o):"")+(S.printKitchen!==false?kitchenHTML(o):"");
   if(!h)return;
   $("printArea").innerHTML=h;
@@ -1519,7 +1925,7 @@ async function boot(){
     DIRH=(await g("dirHandle"))||null;
     if(sv){
       let ords=await dbReq("orders","readonly",s=>s.getAll());
-      state=Object.assign({shift:null,shifts:[],customers:[],employees:[],employeeShifts:[],advances:[]},sv,{orders:ords.sort((a,b)=>a.no-b.no)});
+      state=Object.assign({shift:null,shifts:[],customers:[],employees:[],employeeShifts:[],advances:[],deductions:[],payrollPayments:[],paydayWeekday:6},sv,{orders:ords.sort((a,b)=>a.no-b.no)});
     }else{persistState();state.orders.forEach(dbSaveOrder)}
     syncNo();
   }catch(e){
@@ -1528,10 +1934,11 @@ async function boot(){
       let f=k=>{let v=localStorage.getItem("rf_fb_"+k);return v?JSON.parse(v):null};
       let m=f("menu"),z=f("zones"),d=f("drivers"),st=f("settings"),sv=f("state"),ords=f("orders");
       if(m)MENU=m;if(z)ZONES=z;if(d)DRIVERS=d;if(st)S=Object.assign(S,st);
-      if(sv)state=Object.assign({shift:null,shifts:[],customers:[],employees:[],employeeShifts:[],advances:[]},sv,{orders:ords||[]});
+      if(sv)state=Object.assign({shift:null,shifts:[],customers:[],employees:[],employeeShifts:[],advances:[],deductions:[],payrollPayments:[],paydayWeekday:6},sv,{orders:ords||[]});
     }catch{}
     toast("⚠️ قاعدة البيانات مش شغالة هنا ("+DBERR+") · شغّال بتخزين مؤقت محدود");
   }
+  await clearLegacyMenuSyncCredentials();
   normalizeEmployeeState();
   if(!await archiveStarterDemoData())toast("⚠️ تعذر أرشفة بيانات العرض؛ لم يتم حذفها");
   syncNo();
@@ -1544,6 +1951,13 @@ async function boot(){
   $("optReceipt").checked=S.printReceipt!==false;
   $("optKitchen").checked=S.printKitchen!==false;
   syncDriversSelect();syncPosZones();renderCats();renderItems();renderCart();renderTracker();renderShifts();
+  if(DIRH){
+    let year=new Date().getFullYear();
+    await saveEmployeeYearLedger(year,false);
+    await saveEmployeeYearLedger(year-1,false);
+  }
+  await archiveExpiredEmployeeData(false);
+  setInterval(()=>archiveExpiredEmployeeData(false),24*60*60*1000);
   enableStorageProtection(false);
   if(!DBH)setTimeout(()=>{$("persistPill").textContent="⚠️ تخزين مؤقت ("+DBERR+")"},600);
 }
@@ -1574,6 +1988,124 @@ $("changePassBtn").onclick=()=>openModal("🔑 تغيير كلمة المرور"
 /* ====== الحفظ في فولدر على الجهاز (Rosto) ====== */
 let DIRH=null;
 async function writeFile(dir,name,text){let f=await dir.getFileHandle(name,{create:true});let w=await f.createWritable();await w.write(text);await w.close()}
+let EMPLOYEE_ARCHIVE_RUNNING=false,EMPLOYEE_ARCHIVE_NOTICE=false;
+function employeeRetentionCutoff(now=new Date()){
+  let cutoff=new Date(now);
+  cutoff.setFullYear(cutoff.getFullYear()-1);
+  return cutoff;
+}
+async function employeeFolderPermission(request=false){
+  if(!DIRH)return false;
+  let options={mode:"readwrite"},permission=await DIRH.queryPermission(options);
+  if(permission!=="granted"&&request)permission=await DIRH.requestPermission(options);
+  return permission==="granted";
+}
+async function readEmployeeFolderJSON(name,fallback){
+  try{
+    let handle=await DIRH.getFileHandle(name),file=await handle.getFile();
+    return JSON.parse(await file.text());
+  }catch(error){
+    if(error&&error.name==="NotFoundError")return fallback;
+    throw error;
+  }
+}
+function mergeEmployeeRows(existing,incoming,key){
+  let rows=new Map(existing.map(row=>[key(row),row]));
+  incoming.forEach(row=>rows.set(key(row),row));
+  return Array.from(rows.values());
+}
+async function saveEmployeeYearLedger(year,requestPermission=false){
+  if(!DIRH)return false;
+  try{
+    if(!await employeeFolderPermission(requestPermission))return false;
+    let name="rosto-employees-"+year+".json";
+    let ledger=await readEmployeeFolderJSON(name,{year,dailyHours:[],payments:[]});
+    if(ledger.year!==year||!Array.isArray(ledger.dailyHours)||!Array.isArray(ledger.payments))throw new Error("ملف أرشيف الموظفين غير صالح");
+    let now=Date.now(),yearStart=new Date(year,0,1).getTime(),yearEnd=Math.min(new Date(year+1,0,1).getTime(),now);
+    let daily=[];
+    state.employees.forEach(employee=>{
+      let hours=sessionDailyHours(state.employeeShifts.filter(s=>s.employeeId===employee.id),{startMs:yearStart,endMs:yearEnd},now);
+      hours.forEach((value,date)=>daily.push({id:employee.id+"|"+date,employeeId:employee.id,employeeName:employee.name,date,hours:value}));
+    });
+    let cutoff=employeeRetentionCutoff().getTime();
+    let archivedDaily=ledger.dailyHours.filter(row=>new Date(row.date+"T12:00:00").getTime()<cutoff);
+    let archivedPayments=ledger.payments.filter(payment=>new Date(payment.paidAt).getTime()<cutoff);
+    ledger.dailyHours=mergeEmployeeRows(archivedDaily,daily,row=>row.id);
+    ledger.payments=mergeEmployeeRows(archivedPayments,state.payrollPayments.filter(payment=>new Date(payment.paidAt).getFullYear()===year),payment=>payment.id);
+    ledger.updatedAt=new Date().toISOString();
+    await writeFile(DIRH,name,JSON.stringify(ledger,null,2));
+    return true;
+  }catch(error){
+    toast("⚠️ لم يُحفظ أرشيف الموظفين في الفولدر: "+((error&&(error.name||error.message))||"خطأ"));
+    return false;
+  }
+}
+async function archiveExpiredEmployeeData(requestPermission=false){
+  if(EMPLOYEE_ARCHIVE_RUNNING)return false;
+  let cutoff=employeeRetentionCutoff(),cutoffMs=cutoff.getTime();
+  let expiredShifts=state.employeeShifts.filter(session=>session.clockOut&&new Date(session.clockOut).getTime()<cutoffMs);
+  let expiredAdvances=state.advances.filter(advance=>new Date(advance.date).getTime()<cutoffMs);
+  let expiredDeductions=state.deductions.filter(deduction=>new Date(deduction.date).getTime()<cutoffMs);
+  let expiredPayments=state.payrollPayments.filter(payment=>new Date(payment.paidAt).getTime()<cutoffMs);
+  if(!expiredShifts.length&&!expiredAdvances.length&&!expiredDeductions.length&&!expiredPayments.length){
+    if(requestPermission)toast("لا توجد سجلات موظفين أقدم من سنة");
+    return true;
+  }
+  if(!DIRH){
+    if(requestPermission||!EMPLOYEE_ARCHIVE_NOTICE)toast("⚠️ اختر فولدر الحفظ من تبويب الشفتات؛ لم يُحذف أي سجل أقدم من سنة");
+    EMPLOYEE_ARCHIVE_NOTICE=true;
+    return false;
+  }
+  EMPLOYEE_ARCHIVE_RUNNING=true;
+  try{
+    if(!await employeeFolderPermission(requestPermission)){
+      if(requestPermission||!EMPLOYEE_ARCHIVE_NOTICE)toast("⚠️ اسمح بالكتابة في فولدر الحفظ؛ لم يُحذف أي سجل أقدم من سنة");
+      EMPLOYEE_ARCHIVE_NOTICE=true;
+      return false;
+    }
+    let archive=await readEmployeeFolderJSON("rosto-employee-archive.json",{
+      employeeShifts:[],advances:[],deductions:[],payrollPayments:[],dailyHours:[]
+    });
+    if(!Array.isArray(archive.employeeShifts)||!Array.isArray(archive.advances)||!Array.isArray(archive.deductions)||
+      !Array.isArray(archive.payrollPayments)||!Array.isArray(archive.dailyHours))throw new Error("ملف أرشيف الموظفين غير صالح");
+    let grouped=new Map();
+    expiredShifts.forEach(session=>{
+      let sessions=grouped.get(session.employeeId)||[];
+      sessions.push(session);grouped.set(session.employeeId,sessions);
+    });
+    let archivedDaily=[];
+    grouped.forEach((sessions,employeeId)=>{
+      let employee=state.employees.find(x=>x.id===employeeId);
+      let hours=sessionDailyHours(sessions,{startMs:Number.NEGATIVE_INFINITY,endMs:cutoffMs},cutoffMs);
+      hours.forEach((value,date)=>archivedDaily.push({id:employeeId+"|"+date,employeeId,employeeName:employee?.name||"موظف محذوف",date,hours:value}));
+    });
+    archive.employeeShifts=mergeEmployeeRows(archive.employeeShifts,expiredShifts,row=>row.id);
+    archive.advances=mergeEmployeeRows(archive.advances,expiredAdvances,row=>row.id);
+    archive.deductions=mergeEmployeeRows(archive.deductions,expiredDeductions,row=>row.id);
+    archive.payrollPayments=mergeEmployeeRows(archive.payrollPayments,expiredPayments,row=>row.id);
+    archive.dailyHours=mergeEmployeeRows(archive.dailyHours,archivedDaily,row=>row.id);
+    archive.updatedAt=new Date().toISOString();
+    await writeFile(DIRH,"rosto-employee-archive.json",JSON.stringify(archive,null,2));
+    let previous={employeeShifts:state.employeeShifts,advances:state.advances,deductions:state.deductions,payrollPayments:state.payrollPayments};
+    state.employeeShifts=state.employeeShifts.filter(session=>!expiredShifts.includes(session));
+    state.advances=state.advances.filter(advance=>!expiredAdvances.includes(advance));
+    state.deductions=state.deductions.filter(deduction=>!expiredDeductions.includes(deduction));
+    state.payrollPayments=state.payrollPayments.filter(payment=>!expiredPayments.includes(payment));
+    if(!await persistState()){
+      Object.assign(state,previous);
+      return false;
+    }
+    EMPLOYEE_ARCHIVE_NOTICE=false;
+    renderEmployees();
+    toast("✅ أُرشفت سجلات الموظفين الأقدم من سنة وحُذفت من النظام");
+    return true;
+  }catch(error){
+    toast("⚠️ تعذرت أرشفة بيانات الموظفين، ولم يُحذف أي سجل: "+((error&&(error.name||error.message))||"خطأ"));
+    return false;
+  }finally{
+    EMPLOYEE_ARCHIVE_RUNNING=false;
+  }
+}
 async function updateFolderPill(){
   let t="📁 الحفظ في فولدر: غير محدد";
   if(DIRH){let ok=false;try{ok=(await DIRH.queryPermission({mode:"readwrite"}))==="granted"}catch{}
@@ -1585,7 +2117,15 @@ async function pickBackupDir(){
   try{
     let h=await showDirectoryPicker({id:"rosto",mode:"readwrite"});
     await writeFile(h,"_rosto_test.txt","ok");
-    DIRH=h;dbPut("dirHandle",h);updateFolderPill();toast("✅ تم اختيار الفولدر: "+h.name);
+    DIRH=h;
+    let handleSaved=await dbPut("dirHandle",h),year=new Date().getFullYear();
+    await updateFolderPill();
+    let currentSaved=await saveEmployeeYearLedger(year,false);
+    let previousSaved=await saveEmployeeYearLedger(year-1,false);
+    await archiveExpiredEmployeeData(false);
+    toast(handleSaved&&currentSaved&&previousSaved
+      ?"✅ تم اختيار الفولدر ومزامنة ساعات ومرتبات الموظفين: "+h.name
+      :"⚠️ الفولدر متاح الآن، لكن لم تكتمل مزامنته أو حفظ اختياره للجلسات القادمة");
   }catch(e){if(!e||e.name!=="AbortError")toast("⚠️ مقدرتش أكتب في الفولدر ده، اعمل فولدر جديد (مثلاً D:/Rosto) واختاره")}
 }
 function ordersCSV(orders){
@@ -1622,6 +2162,7 @@ function schedulePrint(){
   requestAnimationFrame(()=>setTimeout(go,0));setTimeout(go,120);
 }
 function printSlip(title,o){
+  $("printArea").classList.remove("weekly-report");
   $("printArea").innerHTML=`<div class="tk"><div class="tc big">${esc(title)}</div><hr>
   ${o?`<div class="rw big"><span>#${o.no}</span><span>${o.total} ج.م</span></div>${o.driver?`<div>السائق: ${esc(driverName(o.driver))}</div>`:""}${o.customer?`<div>العميل: ${esc(o.customer)}</div>`:""}`:""}
   <div>${fdt(Date.now())}</div></div>`;
