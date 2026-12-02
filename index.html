@@ -768,12 +768,16 @@ function cloudIsServiceRole(apiKey){
     return JSON.parse(atob(encoded)).role==="service_role";
   }catch{return false}
 }
-async function cloudConnect(urlText,key,email,password){
+function cloudConnectionConfig(urlText,keyText){
   let url;try{url=new URL(urlText.trim())}catch{throw new Error("اكتب رابط مشروع Supabase صحيحًا")}
   if(url.protocol!=="https:"||url.pathname!=="/"||url.search||url.hash||url.username||url.password)throw new Error("يجب أن يكون رابط Supabase الأساسي ويبدأ بـ https://");
-  let apiKey=key.trim();if(!apiKey)throw new Error("اكتب المفتاح العام (anon/publishable) للمشروع");
+  let apiKey=keyText.trim();if(!apiKey)throw new Error("اكتب المفتاح العام (anon/publishable) للمشروع");
   if(cloudIsServiceRole(apiKey))throw new Error("لا تستخدم مفتاحًا سريًا أو service_role في المتصفح؛ استخدم المفتاح العام فقط");
-  let nextUrl=url.origin,changed=CLOUD.url!==nextUrl||CLOUD.apiKey!==apiKey;
+  return{url:url.origin,apiKey};
+}
+async function cloudConnect(urlText,key,email,password){
+  let config=cloudConnectionConfig(urlText,key),nextUrl=config.url,apiKey=config.apiKey;
+  let changed=CLOUD.url!==nextUrl||CLOUD.apiKey!==apiKey;
   let response=await fetch(nextUrl+"/auth/v1/token?grant_type=password",{method:"POST",headers:{"Content-Type":"application/json",apikey:apiKey},body:JSON.stringify({email:email.trim(),password})});
   if(!response.ok)throw await cloudResponseError(response);
   let session=await response.json();
@@ -785,6 +789,24 @@ async function cloudConnect(urlText,key,email,password){
   await cloudSyncCycle();
   if(!CLOUD.ready)throw new Error("تم تسجيل الدخول لكن تعذرت مزامنة البيانات. راجع إعداد الجدول والصلاحيات");
   cloudStartPolling();
+}
+async function cloudSendPasswordRecovery(){
+  try{
+    let email=$("cloudEmail").value.trim();
+    if(!email||!$("cloudEmail").checkValidity())throw new Error("اكتب بريدًا إلكترونيًا صحيحًا لحساب المزامنة");
+    let config=cloudConnectionConfig($("cloudUrl").value,$("cloudKey").value),appUrl=new URL(location.href);
+    if(appUrl.protocol!=="https:"&&!(appUrl.protocol==="http:"&&["localhost","127.0.0.1"].includes(appUrl.hostname)))throw new Error("افتح النظام من رابط HTTPS قبل طلب استعادة كلمة المرور");
+    appUrl.search="";appUrl.hash="";
+    let response=await fetch(config.url+"/auth/v1/recover?redirect_to="+encodeURIComponent(appUrl.href),{method:"POST",headers:{"Content-Type":"application/json",apikey:config.apiKey},body:JSON.stringify({email})});
+    if(!response.ok)throw await cloudResponseError(response);
+    if(CLOUD.url!==config.url||CLOUD.apiKey!==config.apiKey){
+      clearInterval(CLOUD.timer);CLOUD.ready=false;CLOUD.session=null;CLOUD.base=null;CLOUD.version=0;
+      CLOUD.url=config.url;CLOUD.apiKey=config.apiKey;await dbPut("cloudBase",null);
+      cloudSetStatus("☁️ غير متصل · البيانات محلية",false);
+    }
+    cloudStoreConfig();
+    toast("✅ لو البريد مسجل، هيوصله رابط إعادة التعيين");
+  }catch(error){toast("⚠️ "+(error.message||"تعذر إرسال رابط إعادة التعيين"))}
 }
 async function cloudRestoreSession(){
   if(!CLOUD.url||!CLOUD.apiKey||!CLOUD.session?.refresh_token)return;
@@ -854,6 +876,8 @@ function openCloudSettings(){
     <label class="field">رابط المشروع<input id="cloudUrl" type="url" value="${esc(CLOUD.url)}" placeholder="https://project-id.supabase.co"></label>
     <label class="field">المفتاح العام (anon / publishable)<input id="cloudKey" autocomplete="off" value="${esc(CLOUD.apiKey)}"></label>
     <label class="field">البريد الإلكتروني لحساب المطعم<input id="cloudEmail" type="email" autocomplete="username"></label>
+    <button id="cloudRecoveryBtn" type="button" class="secondary">📩 نسيت كلمة المرور؟ أرسل رابط إعادة التعيين</button>
+    <p class="footnote">لو ظهر خطأ في رابط الرجوع، أضف عنوان التطبيق ضمن Redirect URLs في إعدادات Auth بمشروع Supabase.</p>
     <label class="field">كلمة مرور حساب Supabase<input id="cloudPassword" type="password" autocomplete="current-password"></label>
     <p class="footnote">كلمة المرور لا تُحفظ. سجّل الدخول بنفس الحساب المصرح به على كل جهاز. التحديثات تنتقل تلقائيًا كل بضع ثوانٍ.</p>
   `,async()=>{
@@ -861,6 +885,7 @@ function openCloudSettings(){
     try{await cloudConnect($("cloudUrl").value,$("cloudKey").value,$("cloudEmail").value,password);toast("✅ الأجهزة متصلة؛ البيانات المشتركة جاهزة")}
     catch(error){cloudSetStatus("⚠️ "+(error.message||"فشل الاتصال"),false);toast("⚠️ "+(error.message||"فشل الاتصال"))}
   });
+  $("cloudRecoveryBtn").onclick=cloudSendPasswordRecovery;
 }
 async function cloudDisconnect(){
   clearInterval(CLOUD.timer);clearTimeout(CLOUD.pushTimer);CLOUD.ready=false;CLOUD.session=null;CLOUD.base=null;CLOUD.version=0;
