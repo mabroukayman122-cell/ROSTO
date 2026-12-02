@@ -170,6 +170,7 @@ body>*:not(#printArea){display:none!important}
   <div class="brand"><b>ROSTO FIRE</b><small>روستو منور بأهله · نظام إدارة المطعم</small></div>
   <div class="topright">
     <span class="pill" id="persistPill">🛡️ التخزين: جاري التفعيل...</span>
+    <span class="pill" id="cloudTopStatus">☁️ المزامنة غير مفعّلة</span>
     <span class="pill" id="shiftStatus">الشفت: مفتوح</span>
     <div class="cashier-switch"><label for="currentCashierSelect">الكاشير</label><select id="currentCashierSelect" aria-label="الكاشير الحالي"></select></div>
     <button class="secondary" id="addCashierBtn" title="إضافة كاشير">➕ إضافة كاشير</button>
@@ -264,9 +265,9 @@ body>*:not(#printArea){display:none!important}
   <section class="view" id="view-menuMgr">
     <div class="panel section">
       <div class="heading">
-        <div><h2>إدارة المنيو والأقسام والعروض</h2><p>ادخل على أي قسم لتعديل أسعاره، أو أنشئ قسم جديد (مثل: الكريب أو عروض الافتتاح) وأضف مشتقاته</p></div>
+        <div><h2>إدارة المنيو والأقسام والعروض</h2><p>أنشئ أي عدد من الأقسام، ثم أضف الأصناف والعروض داخل كل قسم</p></div>
         <div class="toolbar" style="margin:0">
-          <button class="primary" id="addCatMultiBtn">➕ قسم جديد بمشتقاته (مثل الكريب)</button>
+          <button class="primary" id="addCatMultiBtn">➕ إضافة قسم</button>
           <button class="success" id="addMenuItemBtn">➕ إضافة صنف / عرض</button>
           <button class="secondary" id="resetMenuBtn">إضافة الأصناف الأصلية الناقصة</button>
         </div>
@@ -382,16 +383,27 @@ body>*:not(#printArea){display:none!important}
         <div class="metric"><span>إجمالي فلوس الشفت</span><strong id="shiftSales">🔒 مخفي</strong></div>
         <div class="metric"><span>عدد الفواتير</span><strong id="shiftOrders">0</strong></div>
         <div class="metric"><span>القطع المباعة</span><strong id="shiftPieces">0</strong></div>
+        <div class="metric"><span>مصروفات الشفت</span><strong id="shiftExpenses">0 ج.م</strong></div>
+        <div class="metric"><span>صافي الشفت بعد المصروفات</span><strong id="shiftNet">0 ج.م</strong></div>
       </div>
       <div class="toolbar">
         <button class="secondary" id="unlockShiftCash">🔓 إظهار إجمالي فلوس الشفت</button>
         <button class="primary" id="openShift">فتح شفت جديد</button>
         <button class="danger" id="closeShift">🔒 إغلاق الشفت</button>
+        <button class="success" id="addExpenseBtn">➕ تسجيل مصروف</button>
+        <button class="danger" id="resetTrialDataBtn">🧪 تصفير بيانات التجربة</button>
       </div>
+      <h3>مصروفات الشفت</h3>
+      <div class="tablewrap"><table><thead><tr><th>الوقت</th><th>البيان</th><th>المبلغ</th><th>الشفت</th><th>إجراءات</th></tr></thead><tbody id="expenseRows"></tbody></table></div>
       <div class="toolbar" style="border-top:1px solid var(--line);padding-top:12px;margin-top:12px">
         <button class="secondary" id="protectStorageBtn">🛡️ تفعيل حماية التخزين الدائم</button>
         <button class="secondary" id="exportDataBtn">💾 حفظ نسخة احتياطية كاملة لهذا الجهاز</button>
         <label class="secondary" style="display:inline-flex;align-items:center;gap:6px;cursor:pointer">📂 دمج نسخة احتياطية دون حذف<input id="importDataInp" type="file" accept=".json" style="display:none"></label>
+      </div>
+      <div class="toolbar" style="border-top:1px solid var(--line);padding-top:12px;margin-top:12px">
+        <span class="pill" id="cloudStatus">☁️ المزامنة غير مفعّلة</span>
+        <button class="secondary" id="cloudSettingsBtn">☁️ إعداد المزامنة السحابية</button>
+        <button class="danger" id="cloudLogoutBtn" style="display:none">فصل حساب المزامنة من هذا الجهاز</button>
       </div>
       <div class="toolbar" style="border-top:1px solid var(--line);padding-top:12px;margin-top:12px">
         <label style="display:inline-flex;gap:6px;align-items:center"><input type="checkbox" id="optReceipt"> طباعة فاتورة العميل</label>
@@ -413,11 +425,11 @@ body>*:not(#printArea){display:none!important}
         <label style="display:inline-flex;gap:6px;align-items:center"><input type="checkbox" id="drwCollect"> يفتح عند تحصيل الدليفري</label>
         <button class="secondary" id="testDrawerBtn">🗄️ تجربة فتح الدرج</button>
       </div>
-      <p class="footnote" id="persistNote">كل تعديلات المنيو والمناطق والطلبات محفوظة تلقائياً على جهازك.</p>
+      <p class="footnote" id="persistNote">البيانات محفوظة تلقائياً على هذا الجهاز، وتُزامَن بين الأجهزة بعد إعداد الاتصال السحابي.</p>
     </div>
     <div class="panel section">
       <h3>سجل الشفتات</h3>
-      <div class="tablewrap"><table><thead><tr><th>الشفت</th><th>بداية</th><th>نهاية</th><th>الفواتير</th><th>المبيعات</th></tr></thead><tbody id="shiftRows"></tbody></table></div>
+      <div class="tablewrap"><table><thead><tr><th>الشفت</th><th>بداية</th><th>نهاية</th><th>الفواتير</th><th>المبيعات</th><th>المصروفات</th><th>الصافي</th></tr></thead><tbody id="shiftRows"></tbody></table></div>
     </div>
   </section>
 
@@ -518,6 +530,12 @@ let MENU=(()=>{
     return JSON.parse(JSON.stringify(DEFAULT_MENU));
   }catch{return JSON.parse(JSON.stringify(DEFAULT_MENU))}
 })();
+let CATEGORIES=(()=>{
+  try{
+    let saved=localStorage.getItem("rf_fb_categories");
+    return [...new Set([...(saved?JSON.parse(saved):[]),...MENU.map(x=>x.c)].filter(x=>typeof x==="string"&&x.trim()))];
+  }catch{return [...new Set(MENU.map(x=>x.c))]}
+})();
 
 let ZONES=(()=>{
   try{
@@ -557,45 +575,291 @@ let activeCat="الكل",mgrActiveCat="الكل",cart=[],curFee=null,modalAction
 
 /* قاعدة البيانات IndexedDB */
 let DBH=null,DBERR="",NEXTNO=0,INSTANCE_LOCK_RELEASE=null;
+let DEVICE_ID=(()=>{
+  try{
+    let saved=localStorage.getItem("rf_device_id");
+    if(saved)return saved;
+    let id=crypto.randomUUID?crypto.randomUUID().slice(0,8):Math.random().toString(36).slice(2,10);
+    localStorage.setItem("rf_device_id",id);return id;
+  }catch{return Math.random().toString(36).slice(2,10)}
+})();
+const CLOUD_DEFAULT_URL="https://qygqpxdcbcatjajcxwhx.supabase.co";
+const CLOUD_DEFAULT_KEY="sb_publishable_KQpv6V_2XVHOShwddt2wZg_zQvWSbmq";
+let CLOUD=(()=>{
+  try{
+    let saved=JSON.parse(localStorage.getItem("rf_cloud_config_v1")||"{}");
+    return{url:saved.url||CLOUD_DEFAULT_URL,apiKey:saved.apiKey||CLOUD_DEFAULT_KEY,session:saved.session||null,base:null,version:0,ready:false,busy:false,timer:null,pushTimer:null,conflict:false};
+  }catch{return{url:CLOUD_DEFAULT_URL,apiKey:CLOUD_DEFAULT_KEY,session:null,base:null,version:0,ready:false,busy:false,timer:null,pushTimer:null,conflict:false}}
+})();
 function syncNo(){NEXTNO=state.orders.reduce((a,x)=>Math.max(a,x.no||0),0)}
 function dbOpen(){return new Promise((res,rej)=>{if(!window.indexedDB)return rej();let r=indexedDB.open("rosto_pos",1);r.onupgradeneeded=()=>{r.result.createObjectStore("kv");r.result.createObjectStore("orders",{keyPath:"id"})};r.onsuccess=()=>{DBH=r.result;res()};r.onerror=()=>rej(r.error)})}
 function dbReq(store,mode,fn){if(!DBH)return Promise.reject(new Error("no-db"));return new Promise((res,rej)=>{let t=DBH.transaction(store,mode),r=fn(t.objectStore(store));t.oncomplete=()=>res(r&&r.result);t.onerror=t.onabort=()=>rej(t.error)})}
+function cloudClone(value){return JSON.parse(JSON.stringify(value))}
+function cloudCanonical(value){
+  if(Array.isArray(value))return"["+value.map(cloudCanonical).join(",")+"]";
+  if(value&&typeof value==="object")return"{"+Object.keys(value).sort().map(k=>JSON.stringify(k)+":"+cloudCanonical(value[k])).join(",")+"}";
+  return JSON.stringify(value);
+}
+function cloudSame(a,b){return cloudCanonical(a)===cloudCanonical(b)}
+function cloudSnapshot(){return{menu:cloudClone(MENU),categories:cloudClone(CATEGORIES),zones:cloudClone(ZONES),drivers:cloudClone(DRIVERS),settings:cloudClone(S),state:cloudClone(state)}}
+function cloudValidatePayload(payload){
+  let stateArrays=["shifts","customers","orders","employees","employeeShifts","advances","deductions","payrollPayments","expenses"];
+  if(!payload||!Array.isArray(payload.menu)||!Array.isArray(payload.categories)||!Array.isArray(payload.zones)||!Array.isArray(payload.drivers)||!payload.settings||typeof payload.settings!=="object"||Array.isArray(payload.settings)||!payload.state||typeof payload.state!=="object"||stateArrays.some(key=>!Array.isArray(payload.state[key])))throw new Error("بيانات السحابة غير مكتملة أو غير صالحة");
+  return payload;
+}
+function cloudArrayKey(path){
+  const keys={"menu":x=>x.c+"|"+x.n,"categories":x=>String(x),"zones":x=>x.name,"drivers":x=>x.id,
+    "state.shifts":x=>x.id,"state.customers":x=>x.phone,"state.orders":x=>x.id,"state.employees":x=>x.id,
+    "state.employeeShifts":x=>x.id,"state.advances":x=>x.id,"state.deductions":x=>x.id,
+    "state.payrollPayments":x=>x.id,"state.expenses":x=>x.id};
+  return keys[path]||null;
+}
+function cloudMerge(base,local,remote,path){
+  if(cloudSame(local,base))return remote;
+  if(cloudSame(remote,base)||cloudSame(local,remote))return local;
+  if((Array.isArray(base)||base===undefined)&&Array.isArray(local)&&Array.isArray(remote)){
+    let keyOf=cloudArrayKey(path);if(!keyOf)return local;
+    let toMap=items=>new Map(items.map(item=>[keyOf(item),item]));
+    let b=toMap(Array.isArray(base)?base:[]),l=toMap(local),r=toMap(remote),keys=[...new Set([...l.keys(),...r.keys(),...b.keys()])],out=[];
+    keys.forEach(key=>{
+      let bv=b.get(key),lv=l.get(key),rv=r.get(key),localChanged=!cloudSame(lv,bv),remoteChanged=!cloudSame(rv,bv);
+      if(localChanged&&remoteChanged&&!cloudSame(lv,rv))CLOUD.conflict=true;
+      let chosen=localChanged?lv:rv;if(chosen!==undefined)out.push(chosen);
+    });
+    return out;
+  }
+  let baseObject=base===undefined?{}:base;
+  if(baseObject&&local&&remote&&typeof baseObject==="object"&&typeof local==="object"&&typeof remote==="object"&&!Array.isArray(baseObject)&&!Array.isArray(local)&&!Array.isArray(remote)){
+    let out={};
+    [...new Set([...Object.keys(baseObject),...Object.keys(local),...Object.keys(remote)])].forEach(key=>{
+      let value=cloudMerge(baseObject[key],local[key],remote[key],path?path+"."+key:key);
+      if(value!==undefined)out[key]=value;
+    });
+    return out;
+  }
+  CLOUD.conflict=true;return local;
+}
+function cloudSetStatus(text,connected){
+  ["cloudStatus","cloudTopStatus"].forEach(id=>{let el=$(id);if(el)el.textContent=text});
+  let logout=$("cloudLogoutBtn");if(logout)logout.style.display=connected?"":"none";
+}
+function cloudStoreConfig(){localStorage.setItem("rf_cloud_config_v1",JSON.stringify({url:CLOUD.url,apiKey:CLOUD.apiKey,session:CLOUD.session}))}
+async function cloudResponseError(response){
+  let text=await response.text(),message=text;
+  try{let body=JSON.parse(text);message=body.msg||body.message||body.error_description||body.error||text}catch{}
+  return new Error("Supabase ("+response.status+"): "+(message||response.statusText));
+}
+async function cloudRefreshSession(){
+  if(!CLOUD.session?.refresh_token)throw new Error("انتهت جلسة السحابة؛ سجّل الدخول مرة أخرى");
+  let response=await fetch(CLOUD.url+"/auth/v1/token?grant_type=refresh_token",{method:"POST",headers:{"Content-Type":"application/json",apikey:CLOUD.apiKey},body:JSON.stringify({refresh_token:CLOUD.session.refresh_token})});
+  if(!response.ok){CLOUD.session=null;cloudStoreConfig();throw await cloudResponseError(response)}
+  let session=await response.json();
+  CLOUD.session={...session,user_id:session.user?.id||CLOUD.session.user_id,expires_at:session.expires_at||Math.floor(Date.now()/1000)+(session.expires_in||3600)};
+  cloudStoreConfig();
+}
+async function cloudRequest(path,options){
+  if(!CLOUD.session?.access_token)throw new Error("سجّل الدخول إلى حساب المزامنة أولاً");
+  if((CLOUD.session.expires_at||0)*1000<Date.now()+30000)await cloudRefreshSession();
+  const send=()=>fetch(CLOUD.url+path,{...options,headers:{...(options.headers||{}),apikey:CLOUD.apiKey,Authorization:"Bearer "+CLOUD.session.access_token}});
+  let response=await send();if(response.status===401){await cloudRefreshSession();response=await send()}
+  if(!response.ok)throw await cloudResponseError(response);
+  return response;
+}
+async function cloudReserveInvoiceNumber(){
+  let response=await cloudRequest("/rest/v1/rpc/rosto_reserve_invoice_no",{method:"POST",headers:{"Content-Type":"application/json"},body:"{}"});
+  let result=await response.json(),number=Number(Array.isArray(result)?result[0]:result);
+  if(!Number.isSafeInteger(number)||number<1)throw new Error("تعذر حجز رقم فاتورة فريد");
+  return number;
+}
+async function cloudReadRow(metaOnly){
+  let fields=metaOnly?"id,version":"id,payload,version";
+  let response=await cloudRequest("/rest/v1/rosto_shared_data?id=eq.1&select="+fields,{method:"GET",headers:{Accept:"application/json","Cache-Control":"no-cache"}});
+  let rows=await response.json();
+  if(!Array.isArray(rows))throw new Error("رد غير متوقع من جدول البيانات السحابية");
+  if(!rows.length)return null;
+  if(!metaOnly)cloudValidatePayload(rows[0].payload);return rows[0];
+}
+async function cloudSaveLocalPayload(payload){
+  cloudValidatePayload(payload);
+  let next=cloudClone(payload),orders=next.state.orders;
+  let {orders:_orders,...rest}=next.state,nextNo=orders.reduce((max,o)=>Math.max(max,Number(o.no)||0),0);
+  if(DBH){
+    await new Promise((resolve,reject)=>{
+      let tx;
+      try{
+        tx=DBH.transaction(["orders","kv"],"readwrite");
+        let orderStore=tx.objectStore("orders"),kv=tx.objectStore("kv");
+        orderStore.clear();orders.forEach(o=>orderStore.put(o));
+        kv.put(next.menu,"menu");kv.put(next.categories,"categories");kv.put(next.zones,"zones");kv.put(next.drivers,"drivers");
+        kv.put(next.settings,"settings");kv.put(rest,"state");kv.put(nextNo,"nextNo");
+        tx.oncomplete=resolve;tx.onerror=tx.onabort=()=>reject(tx.error||new Error("فشل حفظ بيانات السحابة على هذا الجهاز"));
+      }catch(error){if(tx)try{tx.abort()}catch{};reject(error)}
+    });
+  }else{
+    let keys=["rf_fb_orders","rf_fb_state","rf_fb_menu","rf_fb_categories","rf_fb_zones","rf_fb_drivers","rf_fb_settings","rf_fb_nextNo"];
+    let values=[orders,rest,next.menu,next.categories,next.zones,next.drivers,next.settings,nextNo],previous=keys.map(k=>localStorage.getItem(k));
+    try{keys.forEach((key,i)=>localStorage.setItem(key,JSON.stringify(values[i])))}
+    catch(error){keys.forEach((key,i)=>{try{if(previous[i]===null)localStorage.removeItem(key);else localStorage.setItem(key,previous[i])}catch{}});throw error}
+  }
+  MENU=next.menu;CATEGORIES=next.categories;ZONES=next.zones;DRIVERS=next.drivers;S=next.settings;state=next.state;NEXTNO=nextNo;
+  normalizeEmployeeState();normalizeCashierSettings();shiftUnlocked=false;
+  syncDriversSelect();syncPosZones();renderCats();renderItems();renderCart();renderTracker();renderShifts();renderReports();renderCustomers();
+  renderMenuMgr();renderZonesMgr();renderDriversMgr();renderEmployees();initDrawerUI();renderCashierSelect();
+  $("optReceipt").checked=S.printReceipt!==false;$("optKitchen").checked=S.printKitchen!==false;
+}
+async function cloudSaveBase(payload,version){CLOUD.base=cloudClone(payload);CLOUD.version=version;await dbPut("cloudBase",CLOUD.base)}
+async function cloudSyncCycle(){
+  if(!CLOUD.session||!CLOUD.url||!CLOUD.apiKey||CLOUD.busy)return;
+  CLOUD.busy=true;
+  try{
+    for(let attempt=0;attempt<3;attempt++){
+      let row=await cloudReadRow(CLOUD.version>0);
+      if(!row){
+        let initial=cloudSnapshot();
+        try{
+          let response=await cloudRequest("/rest/v1/rosto_shared_data",{method:"POST",headers:{"Content-Type":"application/json",Prefer:"return=representation"},body:JSON.stringify({id:1,payload:initial,version:1,updated_by:CLOUD.session.user_id})});
+          let created=(await response.json())[0];await cloudSaveBase(created.payload,created.version);
+          CLOUD.ready=true;cloudSetStatus("☁️ متصل · مزامنة شغالة",true);return;
+        }catch(error){if(!String(error.message).includes("(409)"))throw error;continue}
+      }
+      if(!row.payload){
+        if(row.version!==CLOUD.version){row=await cloudReadRow(false);if(!row)continue}
+        else{
+          let current=cloudSnapshot();
+          if(cloudSame(current,CLOUD.base)){CLOUD.ready=true;cloudSetStatus("☁️ متصل · مزامنة شغالة",true);return}
+          row={...row,payload:CLOUD.base};
+        }
+      }
+      let local=cloudSnapshot();
+      if(CLOUD.version!==row.version){
+        if($("modal")?.classList.contains("show"))return;
+        CLOUD.conflict=false;
+        let merged=CLOUD.base?cloudMerge(CLOUD.base,local,row.payload,""):cloudClone(row.payload);
+        if(!cloudSame(merged,local))await cloudSaveLocalPayload(merged);
+        await cloudSaveBase(row.payload,row.version);
+      }
+      let current=cloudSnapshot();
+      if(cloudSame(current,row.payload)){
+        CLOUD.ready=true;cloudSetStatus("☁️ متصل · مزامنة شغالة",true);
+        if(CLOUD.conflict){toast("تم دمج تعديلات الأجهزة؛ راجع آخر تغييراتك");CLOUD.conflict=false}
+        return;
+      }
+      let response=await cloudRequest("/rest/v1/rosto_shared_data?id=eq.1&version=eq."+encodeURIComponent(row.version),{method:"PATCH",headers:{"Content-Type":"application/json",Prefer:"return=representation"},body:JSON.stringify({payload:current,version:row.version+1,updated_at:new Date().toISOString(),updated_by:CLOUD.session.user_id})});
+      let updated=await response.json();if(!updated.length)continue;
+      await cloudSaveBase(updated[0].payload,updated[0].version);
+      CLOUD.ready=true;cloudSetStatus("☁️ متصل · مزامنة شغالة",true);
+      if(CLOUD.conflict){toast("تم دمج تعديلات الأجهزة؛ راجع آخر تغييراتك");CLOUD.conflict=false}
+      return;
+    }
+    throw new Error("فيه تعديلات متزامنة من جهاز آخر؛ لم يتم اعتماد آخر حفظ. أعد المحاولة بعد لحظات");
+  }catch(error){CLOUD.ready=false;cloudSetStatus("⚠️ تعذرت المزامنة: "+(error.message||"خطأ"),false)}
+  finally{CLOUD.busy=false}
+}
+function cloudScheduleSync(){
+  if(!CLOUD.ready)return;
+  clearTimeout(CLOUD.pushTimer);CLOUD.pushTimer=setTimeout(()=>cloudSyncCycle(),500);
+}
+function cloudStartPolling(){clearInterval(CLOUD.timer);CLOUD.timer=setInterval(()=>cloudSyncCycle(),4000)}
+function cloudIsServiceRole(apiKey){
+  if(apiKey.startsWith("sb_secret_"))return true;
+  try{
+    let encoded=apiKey.split(".")[1];if(!encoded)return false;
+    encoded=encoded.replace(/-/g,"+").replace(/_/g,"/");encoded+="=".repeat((4-encoded.length%4)%4);
+    return JSON.parse(atob(encoded)).role==="service_role";
+  }catch{return false}
+}
+async function cloudConnect(urlText,key,email,password){
+  let url;try{url=new URL(urlText.trim())}catch{throw new Error("اكتب رابط مشروع Supabase صحيحًا")}
+  if(url.protocol!=="https:"||url.pathname!=="/"||url.search||url.hash||url.username||url.password)throw new Error("يجب أن يكون رابط Supabase الأساسي ويبدأ بـ https://");
+  let apiKey=key.trim();if(!apiKey)throw new Error("اكتب المفتاح العام (anon/publishable) للمشروع");
+  if(cloudIsServiceRole(apiKey))throw new Error("لا تستخدم مفتاحًا سريًا أو service_role في المتصفح؛ استخدم المفتاح العام فقط");
+  let nextUrl=url.origin,changed=CLOUD.url!==nextUrl||CLOUD.apiKey!==apiKey;
+  let response=await fetch(nextUrl+"/auth/v1/token?grant_type=password",{method:"POST",headers:{"Content-Type":"application/json",apikey:apiKey},body:JSON.stringify({email:email.trim(),password})});
+  if(!response.ok)throw await cloudResponseError(response);
+  let session=await response.json();
+  CLOUD.url=nextUrl;CLOUD.apiKey=apiKey;
+  CLOUD.session={...session,user_id:session.user?.id,expires_at:session.expires_at||Math.floor(Date.now()/1000)+(session.expires_in||3600)};
+  if(!CLOUD.session.user_id)throw new Error("لم يُرجع تسجيل الدخول هوية المستخدم");
+  if(changed){CLOUD.base=null;CLOUD.version=0;await dbPut("cloudBase",null)}
+  cloudStoreConfig();CLOUD.ready=false;cloudSetStatus("☁️ جاري الاتصال...",false);
+  await cloudSyncCycle();
+  if(!CLOUD.ready)throw new Error("تم تسجيل الدخول لكن تعذرت مزامنة البيانات. راجع إعداد الجدول والصلاحيات");
+  cloudStartPolling();
+}
+async function cloudRestoreSession(){
+  if(!CLOUD.url||!CLOUD.apiKey||!CLOUD.session?.refresh_token)return;
+  try{
+    let endpoint=new URL(CLOUD.url);
+    if(endpoint.protocol!=="https:"||endpoint.origin!==CLOUD.url||endpoint.pathname!=="/"||endpoint.search||endpoint.hash||cloudIsServiceRole(CLOUD.apiKey))throw new Error("إعداد اتصال سحابي غير صالح؛ افتح الإعدادات وسجّل الدخول من جديد");
+    if((CLOUD.session.expires_at||0)*1000<Date.now()+30000)await cloudRefreshSession();
+    await cloudSyncCycle();cloudStartPolling();
+  }catch(error){CLOUD.ready=false;cloudSetStatus("⚠️ المزامنة متوقفة: "+(error.message||"سجّل الدخول مجددًا"),false)}
+}
+function openCloudSettings(){
+  openModal("☁️ ربط الأجهزة بقاعدة سحابية",`
+    <p>شغّل ملف <b>supabase-menu-setup.sql</b> في SQL Editor، وأنشئ مستخدمًا مصرحًا له. استخدم رابط المشروع والمفتاح العام فقط؛ لا تضع مفتاح service_role هنا.</p>
+    <p class="footnote">خذ نسخة احتياطية قبل أول ربط. إذا كانت قاعدة السحابة تحتوي بيانات، ستُعتمد على هذا الجهاز.</p>
+    <label class="field">رابط المشروع<input id="cloudUrl" type="url" value="${esc(CLOUD.url)}" placeholder="https://project-id.supabase.co"></label>
+    <label class="field">المفتاح العام (anon / publishable)<input id="cloudKey" autocomplete="off" value="${esc(CLOUD.apiKey)}"></label>
+    <label class="field">البريد الإلكتروني لحساب المطعم<input id="cloudEmail" type="email" autocomplete="username"></label>
+    <label class="field">كلمة مرور حساب Supabase<input id="cloudPassword" type="password" autocomplete="current-password"></label>
+    <p class="footnote">كلمة المرور لا تُحفظ. سجّل الدخول بنفس الحساب المصرح به على كل جهاز. التحديثات تنتقل تلقائيًا كل بضع ثوانٍ.</p>
+  `,async()=>{
+    let password=$("cloudPassword").value;$("cloudPassword").value="";
+    try{await cloudConnect($("cloudUrl").value,$("cloudKey").value,$("cloudEmail").value,password);toast("✅ الأجهزة متصلة؛ البيانات المشتركة جاهزة")}
+    catch(error){cloudSetStatus("⚠️ "+(error.message||"فشل الاتصال"),false);toast("⚠️ "+(error.message||"فشل الاتصال"))}
+  });
+}
+async function cloudDisconnect(){
+  clearInterval(CLOUD.timer);clearTimeout(CLOUD.pushTimer);CLOUD.ready=false;CLOUD.session=null;CLOUD.base=null;CLOUD.version=0;
+  cloudStoreConfig();await dbPut("cloudBase",null);cloudSetStatus("☁️ غير متصل · البيانات محلية",false);toast("تم فصل المزامنة من هذا الجهاز");
+}
 async function dbPut(k,v){
-  if(!DBH){try{localStorage.setItem("rf_fb_"+k,JSON.stringify(v));return true}catch{toast("⚠️ مساحة الحفظ ممتلئة");return false}}
-  try{await dbReq("kv","readwrite",s=>s.put(v,k));return true}
+  if(!DBH){try{localStorage.setItem("rf_fb_"+k,JSON.stringify(v));if(["menu","categories","zones","drivers","settings","state"].includes(k))cloudScheduleSync();return true}catch{toast("⚠️ مساحة الحفظ ممتلئة");return false}}
+  try{await dbReq("kv","readwrite",s=>s.put(v,k));if(["menu","categories","zones","drivers","settings","state"].includes(k))cloudScheduleSync();return true}
   catch(e){toast("⚠️ فشل الحفظ: "+((e&&(e.name||e.message))||"خطأ"));return false}
 }
 async function dbSaveOrder(o){
-  if(!DBH){try{localStorage.setItem("rf_fb_orders",JSON.stringify(state.orders));return true}catch{toast("⚠️ مساحة الحفظ ممتلئة، خد نسخة احتياطية");return false}}
-  try{await dbReq("orders","readwrite",s=>s.put(o));return true}
+  if(!DBH){try{localStorage.setItem("rf_fb_orders",JSON.stringify(state.orders));cloudScheduleSync();return true}catch{toast("⚠️ مساحة الحفظ ممتلئة، خد نسخة احتياطية");return false}}
+  try{await dbReq("orders","readwrite",s=>s.put(o));cloudScheduleSync();return true}
   catch(e){toast("⚠️ فشل حفظ الأوردر: "+((e&&(e.name||e.message))||"خطأ"));return false}
 }
-function dbSaveSale(o){
+async function dbSaveSale(o){
+  let cloudNo=null;
+  if(CLOUD.ready){
+    try{cloudNo=await cloudReserveInvoiceNumber()}
+    catch(error){
+      CLOUD.ready=false;cloudSetStatus("⚠️ تعذّر حجز رقم موحّد؛ البيع يعمل محليًا مؤقتًا",false);
+      toast("⚠️ تعذر حجز رقم فاتورة من السحابة؛ سيُحفظ البيع محليًا مؤقتًا");
+    }
+  }
+  let saleId=no=>"RF-"+(1000+no)+"-"+DEVICE_ID;
   if(!DBH){
     let previous=null;
     try{
       previous=[localStorage.getItem("rf_fb_orders"),localStorage.getItem("rf_fb_state"),localStorage.getItem("rf_fb_nextNo")];
       const base=Math.max(NEXTNO,Number(previous[2])||0,...state.orders.filter(x=>x!==o).map(x=>x.no||0));
-      o.no=base+1;o.id="RF-"+(1000+o.no);
+      o.no=cloudNo||base+1;o.id=saleId(o.no);
       let {orders:_orders,...rest}=state;
       localStorage.setItem("rf_fb_state",JSON.stringify(rest));
       localStorage.setItem("rf_fb_orders",JSON.stringify(state.orders));
       localStorage.setItem("rf_fb_nextNo",String(o.no));
       NEXTNO=o.no;
-      return Promise.resolve(true);
+      cloudScheduleSync();
+      return true;
     }catch{
       if(previous)previous.forEach((v,i)=>{const k=["rf_fb_orders","rf_fb_state","rf_fb_nextNo"][i];try{if(v===null)localStorage.removeItem(k);else localStorage.setItem(k,v)}catch{}});
       toast("⚠️ فشل حفظ البيع؛ لم تتم الطباعة. صدّر نسخة أو أفرغ مساحة التخزين");
-      return Promise.resolve(false);
+      return false;
     }
   }
   return new Promise(resolve=>{
     try{
       let tx=DBH.transaction(["orders","kv"],"readwrite");
       let orders=tx.objectStore("orders"),kv=tx.objectStore("kv"),done=false;
-      const finish=ok=>{if(done)return;done=true;if(ok)NEXTNO=Math.max(NEXTNO,o.no||0);else toast("⚠️ فشل حفظ البيع؛ لم تتم الطباعة");resolve(ok)};
+      const finish=ok=>{if(done)return;done=true;if(ok){NEXTNO=Math.max(NEXTNO,o.no||0);cloudScheduleSync()}else toast("⚠️ فشل حفظ البيع؛ لم تتم الطباعة");resolve(ok)};
       const reserve=base=>{
-        o.no=Math.max(Number(base)||0,NEXTNO)+1;o.id="RF-"+(1000+o.no);
+        o.no=cloudNo||Math.max(Number(base)||0,NEXTNO)+1;o.id=saleId(o.no);
         let {orders:_orders,...rest}=state;
         orders.put(o);kv.put(o.no,"nextNo");kv.put(rest,"state");
       };
@@ -672,7 +936,7 @@ let state=(()=>{
   return emptyState();
 })();
 
-function emptyState(){return{shift:null,shifts:[],customers:[],orders:[],employees:[],employeeShifts:[],advances:[],deductions:[],payrollPayments:[],paydayWeekday:6}}
+function emptyState(){return{shift:null,shifts:[],customers:[],orders:[],employees:[],employeeShifts:[],advances:[],deductions:[],payrollPayments:[],expenses:[],shiftCounter:0,paydayWeekday:6}}
 function isStarterDemoOrder(o){
   const examples={
     "RF-1001":{no:1,customer:"محمود عبد الله",total:340,items:[["نصف فرخة",150,1],["بيتزا روستو — كبير",170,1]]},
@@ -722,11 +986,16 @@ async function archiveStarterDemoData(){
 }
 
 function normalizeEmployeeState(){
+  if(!Array.isArray(state.shifts))state.shifts=[];
+  if(!Array.isArray(state.customers))state.customers=[];
   if(!Array.isArray(state.employees))state.employees=[];
   if(!Array.isArray(state.employeeShifts))state.employeeShifts=[];
   if(!Array.isArray(state.advances))state.advances=[];
   if(!Array.isArray(state.deductions))state.deductions=[];
   if(!Array.isArray(state.payrollPayments))state.payrollPayments=[];
+  if(!Array.isArray(state.expenses))state.expenses=[];
+  let latestShiftNo=state.shifts.reduce((max,shift)=>Math.max(max,Number(String(shift.id).match(/^SH-(\d+)/)?.[1])||0),0);
+  state.shiftCounter=Math.max(Number(state.shiftCounter)||0,latestShiftNo);
   let payday=Number(state.paydayWeekday);
   state.paydayWeekday=Number.isInteger(payday)&&payday>=0&&payday<=6?payday:6;
 }
@@ -749,7 +1018,7 @@ async function persistState(){
   }
 }
 
-function getCats(){return["الكل",...new Set([...MENU.map(x=>x.c),"الكريب"])]}
+function getCats(){return["الكل",...new Set([...CATEGORIES,...MENU.map(x=>x.c)])]}
 function renderCats(){
   let cats=getCats();
   if(!cats.includes(activeCat))activeCat="الكل";
@@ -758,8 +1027,8 @@ function renderCats(){
 function renderItems(){
   let q=$("search").value.trim();
   let list=MENU.filter(x=>(activeCat==="الكل"||x.c===activeCat)&&(!q||x.n.includes(q)||x.c.includes(q)));
-  if(!list.length&&activeCat==="الكريب"&&!q){
-    $("items").innerHTML='<div class="empty">خانة الكريب فاضية جاهزة — افتح "تعديل المنيو والعروض" وأضف أصناف الكريب براحتك</div>';
+  if(!list.length&&activeCat!=="الكل"&&!q){
+    $("items").innerHTML='<div class="empty">القسم ده لسه فاضي — أضف أصنافه من "إدارة المنيو والأقسام والعروض"</div>';
     return;
   }
   $("items").innerHTML=list.map(x=>{
@@ -1059,7 +1328,7 @@ function menuItemModal(idx,presetCat){
   let isNew=idx==null,item=isNew?{c:presetCat||(mgrActiveCat!=="الكل"?mgrActiveCat:"العروض"),n:"",p:100}:MENU[idx];
   let hasV=!!item.v,vStr=hasV?item.v.map(v=>`${v.s}=${v.p}`).join("\n"):"صغير=100\nكبير=130";
   openModal(isNew?"إضافة عرض / صنف جديد":"تعديل صنف في المنيو",`
-    <label class="field">القسم (اكتب قسم جديد أو اختار)<input id="mCat" list="catList" value="${esc(item.c)}"><datalist id="catList">${[...new Set(MENU.map(x=>x.c))].map(c=>`<option value="${esc(c)}">`).join("")}</datalist></label>
+    <label class="field">القسم (اكتب قسم جديد أو اختار)<input id="mCat" list="catList" value="${esc(item.c)}"><datalist id="catList">${getCats().filter(c=>c!=="الكل").map(c=>`<option value="${esc(c)}">`).join("")}</datalist></label>
     <label class="field">اسم الصنف أو العرض<input id="mName" value="${esc(item.n)}" placeholder="مثال: كريب شاورما / عرض الافتتاح"></label>
     <label class="field">نوع السعر<select id="mMode"><option value="single" ${!hasV?"selected":""}>سعر واحد</option><option value="multi" ${hasV?"selected":""}>أحجام متعددة (صغير / كبير)</option></select></label>
     <label class="field" id="mSingleBox" style="${hasV?"display:none":""}">السعر (ج.م)<input id="mPrice" type="number" min="0" value="${item.p||0}"></label>
@@ -1083,22 +1352,19 @@ function menuItemModal(idx,presetCat){
 }
 
 function addCategoryWithItemsModal(){
-  openModal("➕ إضافة قسم جديد بمشتقاته",`
-    <label class="field">اسم القسم الجديد<input id="ncName" placeholder="مثال: الكريب أو عروض الافتتاح"></label>
-    <label class="field">المشتقات / الأصناف وأسعارها (كل صنف في سطر: الاسم=السعر)
-      <textarea id="ncList" rows="5" placeholder="كريب شاورما=85\nكريب فراخ=80\nكريب زنجر=85\nكريب ميكس جبن=75"></textarea>
-    </label>
+  openModal("➕ إضافة قسم جديد",`
+    <label class="field">اسم القسم الجديد<input id="ncName" maxlength="60" placeholder="مثال: كريب / مشروبات / حلويات"></label>
+    <p class="footnote">بعد إضافة القسم، أضف فيه صنفًا واحدًا أو أكثر وقت ما تحب.</p>
   `,async()=>{
-    let previous=MENU.slice();
     let cat=$("ncName").value.trim();
     if(!cat){toast("اكتب اسم القسم");return}
-    let lines=$("ncList").value.split("\n").map(l=>l.split("=")).filter(a=>a[0].trim()&&!isNaN(+a[1]));
-    if(!lines.length){toast("اكتب صنف واحد على الأقل بصيغة: الاسم=السعر");return}
-    lines.reverse().forEach(a=>MENU.unshift({c:cat,n:a[0].trim(),p:+a[1]}));
-    if(!await saveMenu()){MENU=previous;renderCats();renderItems();renderMenuMgr();return}
+    if(getCats().some(existing=>existing.toLocaleLowerCase()===cat.toLocaleLowerCase())){toast("القسم موجود بالفعل");return}
+    let previous=CATEGORIES.slice();
+    CATEGORIES.push(cat);
+    if(!await dbPut("categories",CATEGORIES)){CATEGORIES=previous;renderCats();renderMenuMgr();return}
     mgrActiveCat=cat;activeCat=cat;
     renderCats();renderItems();renderMenuMgr();
-    toast(`تم إضافة قسم "${cat}" بـ ${lines.length} أصناف ✅`);
+    toast(`تم إضافة قسم "${cat}" ✅`);
   });
 }
 
@@ -1663,12 +1929,18 @@ setInterval(()=>{if($("view-employees").classList.contains("active"))renderEmplo
 
 function renderShifts(){
   let cur=state.shift?state.orders.filter(o=>o.shiftId===state.shift.id):[];
+  let expenses=state.shift?state.expenses.filter(x=>x.shiftId===state.shift.id):[];
+  let expenseTotal=expenses.reduce((sum,x)=>sum+(Number(x.amount)||0),0);
+  let salesTotal=cur.reduce((sum,o)=>sum+(Number(o.total)||0),0);
   $("shiftStatus").textContent=state.shift?"الشفت: مفتوح":"الشفت: مغلق";
   $("shiftState").textContent=state.shift?"مفتوح ("+state.shift.id+")":"مغلق";
-  $("shiftSales").textContent=shiftUnlocked?money(cur.reduce((a,o)=>a+(o.total||0),0)):"🔒 مخفي";
+  $("shiftSales").textContent=shiftUnlocked?money(salesTotal):"🔒 مخفي";
   $("shiftOrders").textContent=cur.length;
   $("shiftPieces").textContent=cur.reduce((a,o)=>a+o.items.reduce((x,i)=>x+i.qty,0),0);
-  $("shiftRows").innerHTML=state.shifts.map(s=>`<tr><td>${esc(s.id)}</td><td>${new Date(s.start).toLocaleTimeString("ar-EG")}</td><td>${s.end?new Date(s.end).toLocaleTimeString("ar-EG"):"مفتوح"}</td><td>${s.count||0}</td><td>${money(s.total||0)}</td></tr>`).join("")||'<tr><td colspan="5">لا توجد شفتات مغلقة بعد</td></tr>';
+  $("shiftExpenses").textContent=money(expenseTotal);
+  $("shiftNet").textContent=shiftUnlocked?money(salesTotal-expenseTotal):"🔒 مخفي";
+  $("expenseRows").innerHTML=state.expenses.map(x=>`<tr><td>${fdt(x.createdAt)}</td><td>${esc(x.description)}</td><td>${money(x.amount)}</td><td>${esc(x.shiftId||"—")}</td><td>${state.shift&&x.shiftId===state.shift.id?`<button class="danger" data-expense-delete="${esc(x.id)}" style="padding:5px 9px">حذف</button>`:"—"}</td></tr>`).join("")||'<tr><td colspan="5">لا توجد مصروفات مسجلة</td></tr>';
+  $("shiftRows").innerHTML=state.shifts.map(s=>`<tr><td>${esc(s.id)}</td><td>${new Date(s.start).toLocaleTimeString("ar-EG")}</td><td>${s.end?new Date(s.end).toLocaleTimeString("ar-EG"):"مفتوح"}</td><td>${s.count||0}</td><td>${money(s.total||0)}</td><td>${money(s.expenseTotal||0)}</td><td>${money(s.netTotal??((s.total||0)-(s.expenseTotal||0)))}</td></tr>`).join("")||'<tr><td colspan="7">لا توجد شفتات مغلقة بعد</td></tr>';
 }
 function askShiftPass(onOk){
   openModal("🔒 تأكيد باسوورد الشفت",`
@@ -1681,9 +1953,10 @@ function askShiftPass(onOk){
 $("unlockShiftCash").onclick=()=>askShiftPass(()=>{shiftUnlocked=true;renderShifts();toast("تم إظهار إجمالي فلوس الشفت 🔓")});
 $("openShift").onclick=async()=>{
   if(state.shift)return toast("يوجد شفت مفتوح بالفعل");
-  let lastNo=state.shifts.reduce((max,s)=>Math.max(max,Number(String(s.id).replace(/^SH-/,""))||0),0);
-  state.shift={id:"SH-"+String(lastNo+1).padStart(3,"0"),start:new Date().toISOString(),end:null};
-  if(!await persistState()){state.shift=null;renderShifts();return}
+  let previousCounter=state.shiftCounter||0,lastNo=Math.max(previousCounter,state.shifts.reduce((max,s)=>Math.max(max,Number(String(s.id).match(/^SH-(\d+)/)?.[1])||0),0));
+  state.shiftCounter=lastNo+1;
+  state.shift={id:"SH-"+String(state.shiftCounter).padStart(3,"0")+"-"+DEVICE_ID,start:new Date().toISOString(),end:null};
+  if(!await persistState()){state.shift=null;state.shiftCounter=previousCounter;renderShifts();return}
   shiftUnlocked=false;renderShifts();toast("تم فتح شفت جديد ✅");
 };
 $("closeShift").onclick=()=>askShiftPass(async()=>{
@@ -1692,7 +1965,8 @@ $("closeShift").onclick=()=>askShiftPass(async()=>{
   if(open){toast("⚠️ فيه "+open+" أوردر لسه تحت التجهيز/التوصيل، حصّلهم الأول وبعدين اقفل الشفت");switchView("tracker");return}
   let cur=state.orders.filter(o=>o.shiftId===state.shift.id);
   let tot=cur.reduce((a,o)=>a+(o.total||0),0);
-  let sh={...state.shift,end:new Date().toISOString(),count:cur.length,total:tot};
+  let expenseTotal=state.expenses.filter(x=>x.shiftId===state.shift.id).reduce((sum,x)=>sum+(Number(x.amount)||0),0);
+  let sh={...state.shift,end:new Date().toISOString(),count:cur.length,total:tot,expenseTotal,netTotal:tot-expenseTotal};
   let previousShift=state.shift,previousShifts=state.shifts.slice();
   state.shifts.unshift(sh);
   state.shift=null;shiftUnlocked=false;
@@ -1702,9 +1976,62 @@ $("closeShift").onclick=()=>askShiftPass(async()=>{
   toast("تم إغلاق الشفت · الإجمالي: "+money(tot)+(saved?" · اتحفظ في الفولدر 📁":""));
 });
 
+$("addExpenseBtn").onclick=()=>{
+  if(!state.shift)return toast("افتح شفتًا قبل تسجيل المصروف");
+  openModal("➕ تسجيل مصروف على الشفت "+state.shift.id,`
+    <label class="field">بيان المصروف<input id="expenseDescription" maxlength="120" placeholder="مثال: شراء مستلزمات"></label>
+    <label class="field">المبلغ (ج.م)<input id="expenseAmount" type="number" min="0.01" step="0.01" placeholder="0"></label>
+  `,async()=>{
+    let description=$("expenseDescription").value.trim(),amount=Number($("expenseAmount").value);
+    if(!description){toast("اكتب بيان المصروف");return}
+    if(!Number.isFinite(amount)||amount<=0){toast("اكتب مبلغًا صحيحًا أكبر من صفر");return}
+    let expense={id:"EX-"+Date.now()+"-"+Math.random().toString(36).slice(2,8),description,amount,createdAt:new Date().toISOString(),shiftId:state.shift?.id||null};
+    state.expenses.unshift(expense);
+    if(!await persistState()){state.expenses=state.expenses.filter(x=>x.id!==expense.id);renderShifts();return}
+    renderShifts();toast("تم تسجيل المصروف ✅");
+  });
+};
+$("expenseRows").onclick=e=>{
+  let button=e.target.closest("[data-expense-delete]");if(!button)return;
+  let expense=state.expenses.find(x=>x.id===button.dataset.expenseDelete);if(!expense)return;
+  openModal("حذف المصروف",`<p>سيتم حذف مصروف <b>${esc(expense.description)}</b> بقيمة <b>${money(expense.amount)}</b>. هل تريد المتابعة؟</p>`,async()=>{
+    let index=state.expenses.indexOf(expense);state.expenses.splice(index,1);
+    if(!await persistState()){state.expenses.splice(index,0,expense);renderShifts();return}
+    renderShifts();toast("تم حذف المصروف");
+  });
+};
+$("resetTrialDataBtn").onclick=()=>openModal("🧪 تصفير بيانات التجربة",`
+  <p>سيتم حذف الطلبات والإيصالات والشفتات والمصروفات والعملاء وساعات الحضور والسلف والخصومات وإيصالات القبض. سيظل المنيو والمناطق والإعدادات وسجل الموظفين الأساسي كما هو.</p>
+  <p class="footnote">اكتب «تصفير» للتأكيد. ملفات النسخ الاحتياطية وأرشيف الحضور المحفوظ خارج النظام لن تُحذف.</p>
+  <label class="field">تأكيد التصفير<input id="resetTrialConfirm" placeholder="اكتب: تصفير"></label>
+`,async()=>{
+  if($("resetTrialConfirm").value.trim()!=="تصفير"){toast("اكتب كلمة «تصفير» لتأكيد العملية");return}
+  let nextState={...state,shift:null,shifts:[],customers:[],orders:[],employeeShifts:[],advances:[],deductions:[],payrollPayments:[],expenses:[]};
+  let {orders:_orders,...rest}=nextState;
+  try{
+    if(DBH){
+      await new Promise((resolve,reject)=>{
+        let tx=DBH.transaction(["orders","kv"],"readwrite");
+        tx.objectStore("orders").clear();
+        let kv=tx.objectStore("kv");kv.put(rest,"state");kv.put(0,"nextNo");
+        tx.oncomplete=resolve;tx.onerror=tx.onabort=()=>reject(tx.error||new Error("reset-failed"));
+      });
+    }else{
+      let keys=["rf_fb_orders","rf_fb_state","rf_fb_nextNo"],values=[[],rest,0],old=keys.map(k=>localStorage.getItem(k));
+      try{keys.forEach((key,i)=>localStorage.setItem(key,JSON.stringify(values[i])))}
+      catch(error){keys.forEach((key,i)=>{try{if(old[i]===null)localStorage.removeItem(key);else localStorage.setItem(key,old[i])}catch{}});throw error}
+    }
+    state=nextState;NEXTNO=0;shiftUnlocked=false;cloudScheduleSync();
+    renderShifts();renderReports();renderTracker();renderCustomers();renderEmployees();
+    toast("تم تصفير بيانات التجربة مع الاحتفاظ بالمنيو والإعدادات ✅");
+  }catch(error){toast("⚠️ فشل تصفير البيانات: "+((error&&(error.name||error.message))||"خطأ"))}
+});
+
 $("protectStorageBtn").onclick=()=>enableStorageProtection(true);
+$("cloudSettingsBtn").onclick=openCloudSettings;
+$("cloudLogoutBtn").onclick=()=>cloudDisconnect();
 $("exportDataBtn").onclick=()=>{
-  let data={app:"ROSTO_FIRE_POS",date:new Date().toISOString(),MENU,ZONES,DRIVERS,S,state};
+  let data={app:"ROSTO_FIRE_POS",date:new Date().toISOString(),MENU,CATEGORIES,ZONES,DRIVERS,S,state};
   let blob=new Blob([JSON.stringify(data,null,2)],{type:"application/json"});
   let a=document.createElement("a");a.href=URL.createObjectURL(blob);a.download="rosto-backup-"+new Date().toISOString().slice(0,10)+".json";a.click();
   toast("تم تنزيل ملف النسخة الاحتياطية 💾");
@@ -1721,6 +2048,8 @@ $("importDataInp").onchange=async e=>{
       return out;
     };
     let nextMenu=mergeBy(MENU,d.MENU,x=>x.c+"|"+x.n);
+    let importedCategories=Array.isArray(d.CATEGORIES)?d.CATEGORIES.filter(c=>typeof c==="string"&&c.trim()):[];
+    let nextCategories=[...new Set([...CATEGORIES,...importedCategories,...nextMenu.map(x=>x.c)])];
     let nextZones=mergeBy(ZONES,d.ZONES,x=>x.name);
     let nextDrivers=mergeBy(DRIVERS,d.DRIVERS,x=>x.id);
     let importedCashiers=Array.isArray(d.S?.cashiers)?d.S.cashiers:[];
@@ -1737,6 +2066,7 @@ $("importDataInp").onchange=async e=>{
         advances:mergeBy(state.advances||[],d.state.advances||[],x=>x.id),
         deductions:mergeBy(state.deductions||[],d.state.deductions||[],x=>x.id),
         payrollPayments:mergeBy(state.payrollPayments||[],d.state.payrollPayments||[],x=>x.id),
+        expenses:mergeBy(state.expenses||[],d.state.expenses||[],x=>x.id),
       orders:mergeBy(state.orders||[],d.state.orders,x=>x.id)
     };
     let orderIds=new Set((state.orders||[]).map(o=>o.id));
@@ -1751,22 +2081,23 @@ $("importDataInp").onchange=async e=>{
           tx=DBH.transaction(["orders","kv"],"readwrite");
           let orders=tx.objectStore("orders"),kv=tx.objectStore("kv");
           newOrders.forEach(o=>orders.put(o));
-          kv.put(nextMenu,"menu");kv.put(nextZones,"zones");kv.put(nextDrivers,"drivers");
+          kv.put(nextMenu,"menu");kv.put(nextCategories,"categories");kv.put(nextZones,"zones");kv.put(nextDrivers,"drivers");
           kv.put(nextSettings,"settings");kv.put(rest,"state");kv.put(nextNo,"nextNo");
           tx.oncomplete=resolve;tx.onerror=tx.onabort=()=>reject(tx.error||new Error("import-failed"));
         }catch(error){if(tx)try{tx.abort()}catch{};reject(error)}
       });
     }else{
-      let keys=["rf_fb_orders","rf_fb_state","rf_fb_menu","rf_fb_zones","rf_fb_drivers","rf_fb_settings","rf_fb_nextNo"];
-      let values=[nextState.orders,rest,nextMenu,nextZones,nextDrivers,nextSettings,nextNo];
+      let keys=["rf_fb_orders","rf_fb_state","rf_fb_menu","rf_fb_categories","rf_fb_zones","rf_fb_drivers","rf_fb_settings","rf_fb_nextNo"];
+      let values=[nextState.orders,rest,nextMenu,nextCategories,nextZones,nextDrivers,nextSettings,nextNo];
       let old=keys.map(k=>localStorage.getItem(k));
       try{keys.forEach((k,i)=>localStorage.setItem(k,JSON.stringify(values[i])))}
       catch(error){keys.forEach((k,i)=>{try{if(old[i]===null)localStorage.removeItem(k);else localStorage.setItem(k,old[i])}catch{}});throw error}
     }
-    MENU=nextMenu;ZONES=nextZones;DRIVERS=nextDrivers;S=nextSettings;state=nextState;NEXTNO=nextNo;
+    MENU=nextMenu;CATEGORIES=nextCategories;ZONES=nextZones;DRIVERS=nextDrivers;S=nextSettings;state=nextState;NEXTNO=nextNo;
     syncDriversSelect();syncPosZones();renderCats();renderItems();renderCart();renderTracker();
     renderMenuMgr();renderZonesMgr();renderDriversMgr();renderShifts();renderReports();renderCustomers();
     initDrawerUI();renderCashierSelect();$("optReceipt").checked=S.printReceipt!==false;$ ("optKitchen").checked=S.printKitchen!==false;
+    cloudScheduleSync();
     toast("تم دمج النسخة الاحتياطية دون حذف البيانات الحالية ✅");
   }catch{toast("فشل دمج النسخة؛ لم تتغير البيانات الحالية")}
   e.target.value="";
@@ -1917,24 +2248,28 @@ async function boot(){
   try{
     await dbOpen();
     let g=k=>dbReq("kv","readonly",s=>s.get(k));
-    let m=await g("menu"),z=await g("zones"),d=await g("drivers"),st=await g("settings"),sv=await g("state");
+    let m=await g("menu"),ca=await g("categories"),z=await g("zones"),d=await g("drivers"),st=await g("settings"),sv=await g("state");
+    CLOUD.base=await g("cloudBase")||null;
     if(m)MENU=m;else dbPut("menu",MENU);
+    if(ca)CATEGORIES=[...new Set([...ca,...MENU.map(x=>x.c)])];else dbPut("categories",CATEGORIES);
     if(z)ZONES=z;else dbPut("zones",ZONES);
     if(d)DRIVERS=d;else dbPut("drivers",DRIVERS);
     if(st)S=Object.assign(S,st);else dbPut("settings",S);
     DIRH=(await g("dirHandle"))||null;
     if(sv){
       let ords=await dbReq("orders","readonly",s=>s.getAll());
-      state=Object.assign({shift:null,shifts:[],customers:[],employees:[],employeeShifts:[],advances:[],deductions:[],payrollPayments:[],paydayWeekday:6},sv,{orders:ords.sort((a,b)=>a.no-b.no)});
+      state=Object.assign({shift:null,shifts:[],customers:[],employees:[],employeeShifts:[],advances:[],deductions:[],payrollPayments:[],expenses:[],paydayWeekday:6},sv,{orders:ords.sort((a,b)=>a.no-b.no)});
     }else{persistState();state.orders.forEach(dbSaveOrder)}
     syncNo();
   }catch(e){
     DBH=null;DBERR=(e&&(e.name||e.message))||"unsupported";
     try{
       let f=k=>{let v=localStorage.getItem("rf_fb_"+k);return v?JSON.parse(v):null};
-      let m=f("menu"),z=f("zones"),d=f("drivers"),st=f("settings"),sv=f("state"),ords=f("orders");
+      let m=f("menu"),ca=f("categories"),z=f("zones"),d=f("drivers"),st=f("settings"),sv=f("state"),ords=f("orders");
+      CLOUD.base=f("cloudBase");
       if(m)MENU=m;if(z)ZONES=z;if(d)DRIVERS=d;if(st)S=Object.assign(S,st);
-      if(sv)state=Object.assign({shift:null,shifts:[],customers:[],employees:[],employeeShifts:[],advances:[],deductions:[],payrollPayments:[],paydayWeekday:6},sv,{orders:ords||[]});
+      if(ca)CATEGORIES=[...new Set([...ca,...MENU.map(x=>x.c)])];
+      if(sv)state=Object.assign({shift:null,shifts:[],customers:[],employees:[],employeeShifts:[],advances:[],deductions:[],payrollPayments:[],expenses:[],paydayWeekday:6},sv,{orders:ords||[]});
     }catch{}
     toast("⚠️ قاعدة البيانات مش شغالة هنا ("+DBERR+") · شغّال بتخزين مؤقت محدود");
   }
@@ -1958,6 +2293,8 @@ async function boot(){
   }
   await archiveExpiredEmployeeData(false);
   setInterval(()=>archiveExpiredEmployeeData(false),24*60*60*1000);
+  cloudSetStatus(CLOUD.session?"☁️ جاري استعادة الاتصال...":"☁️ غير متصل · البيانات محلية",false);
+  await cloudRestoreSession();
   enableStorageProtection(false);
   if(!DBH)setTimeout(()=>{$("persistPill").textContent="⚠️ تخزين مؤقت ("+DBERR+")"},600);
 }
