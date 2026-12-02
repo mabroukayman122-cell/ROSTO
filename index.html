@@ -795,6 +795,45 @@ async function cloudRestoreSession(){
     await cloudSyncCycle();cloudStartPolling();
   }catch(error){CLOUD.ready=false;cloudSetStatus("⚠️ المزامنة متوقفة: "+(error.message||"سجّل الدخول مجددًا"),false)}
 }
+function cloudHandleInviteCallback(){
+  let params=new URLSearchParams(location.hash.slice(1));
+  if(params.get("type")!=="invite")return false;
+  const clearInviteHash=()=>history.replaceState(null,"",location.pathname+location.search);
+  let accessToken=params.get("access_token"),refreshToken=params.get("refresh_token");
+  if(!accessToken||!refreshToken){
+    clearInviteHash();
+    toast("⚠️ رابط الدعوة غير مكتمل؛ اطلب إرسال دعوة جديدة");
+    return true;
+  }
+  clearInviteHash();
+  const showPasswordModal=()=>openModal("🔐 تعيين كلمة مرور حساب المطعم",`
+    <p>أنشئ كلمة مرور لتسجيل الدخول إلى المزامنة من أجهزة المطعم.</p>
+    <label class="field">كلمة المرور الجديدة<input id="invitePassword" type="password" autocomplete="new-password"></label>
+    <label class="field">تأكيد كلمة المرور<input id="invitePasswordConfirm" type="password" autocomplete="new-password"></label>
+  `,async()=>{
+    let password=$("invitePassword").value,confirmation=$("invitePasswordConfirm").value;
+    $("invitePassword").value="";$("invitePasswordConfirm").value="";
+    if(password.length<8){toast("استخدم كلمة مرور من 8 أحرف على الأقل");showPasswordModal();return}
+    if(password!==confirmation){toast("تأكيد كلمة المرور غير مطابق");showPasswordModal();return}
+    try{
+      let response=await fetch(CLOUD.url+"/auth/v1/user",{method:"PUT",headers:{"Content-Type":"application/json",apikey:CLOUD.apiKey,Authorization:"Bearer "+accessToken},body:JSON.stringify({password})});
+      if(!response.ok)throw await cloudResponseError(response);
+      let user=await response.json();
+      if(!user.id)throw new Error("تعذر تأكيد هوية حساب الدعوة");
+      CLOUD.session={access_token:accessToken,refresh_token:refreshToken,user_id:user.id,expires_at:Math.floor(Date.now()/1000)+(Number(params.get("expires_in"))||3600)};
+      cloudStoreConfig();clearInviteHash();cloudSetStatus("☁️ جاري الاتصال...",false);
+      await cloudSyncCycle();
+      if(!CLOUD.ready)throw new Error("تم تعيين كلمة المرور لكن تعذرت المزامنة؛ راجع إعداد قاعدة البيانات");
+      cloudStartPolling();toast("✅ تم تفعيل حساب المطعم والمزامنة");
+    }catch(error){
+      cloudSetStatus("⚠️ "+(error.message||"تعذر تفعيل الحساب"),false);
+      toast("⚠️ "+(error.message||"تعذر تفعيل الحساب"));
+      showPasswordModal();
+    }
+  },clearInviteHash);
+  showPasswordModal();
+  return true;
+}
 function openCloudSettings(){
   openModal("☁️ ربط الأجهزة بقاعدة سحابية",`
     <p>شغّل ملف <b>supabase-menu-setup.sql</b> في SQL Editor، وأنشئ مستخدمًا مصرحًا له. استخدم رابط المشروع والمفتاح العام فقط؛ لا تضع مفتاح service_role هنا.</p>
@@ -2294,7 +2333,8 @@ async function boot(){
   await archiveExpiredEmployeeData(false);
   setInterval(()=>archiveExpiredEmployeeData(false),24*60*60*1000);
   cloudSetStatus(CLOUD.session?"☁️ جاري استعادة الاتصال...":"☁️ غير متصل · البيانات محلية",false);
-  await cloudRestoreSession();
+  let inviteCallback=cloudHandleInviteCallback();
+  if(!inviteCallback)await cloudRestoreSession();
   enableStorageProtection(false);
   if(!DBH)setTimeout(()=>{$("persistPill").textContent="⚠️ تخزين مؤقت ("+DBERR+")"},600);
 }
