@@ -350,7 +350,7 @@ body>*:not(#printArea){display:none!important}
     </div>
     <div class="panel section">
       <h3>ملخص ساعات الأسبوع حسب الموظف والأيام</h3>
-      <p class="footnote">ساعات الفترة في صف الموظف تُحسب من آخر تسجيل دخول وتتصفّر عند الخروج. الشيفت المكتمل يُضاف لإجمالي اليوم، وتظل ساعات كل الشيفتات محفوظة لحساب القبض. اختر تاريخًا لعرض أسبوعه.</p>
+      <p class="footnote">كل يوم يعرض إجمالي الساعات وأوقات الدخول والخروج لكل تسجيل. الشيفت المكتمل يُضاف لإجمالي اليوم، وتظل ساعات كل الشيفتات محفوظة لحساب القبض. اختر تاريخًا لعرض أسبوعه.</p>
       <div class="employee-controls">
         <label class="employee-week">التاريخ داخل الأسبوع <input type="date" id="employeeDailyWeekDate"></label>
         <span class="pill" id="employeeDailyWeekLabel"></span>
@@ -1594,6 +1594,21 @@ function sessionDailyHours(sessions,bounds,now=Date.now(),includeOpen=false){
 function employeeDailyHours(employeeId,bounds,now=Date.now()){
   return sessionDailyHours(state.employeeShifts.filter(s=>s.employeeId===employeeId),bounds,now);
 }
+function employeeSessionsForDay(employeeId,date,now=Date.now()){
+  let dayStart=new Date(date.getFullYear(),date.getMonth(),date.getDate()).getTime();
+  let dayEnd=new Date(date.getFullYear(),date.getMonth(),date.getDate()+1).getTime();
+  return state.employeeShifts.filter(session=>{
+    if(session.employeeId!==employeeId)return false;
+    let start=new Date(session.clockIn).getTime(),end=session.clockOut?new Date(session.clockOut).getTime():now;
+    return start<dayEnd&&end>dayStart&&start<=now;
+  }).map(session=>{
+    let start=new Date(session.clockIn).getTime(),end=session.clockOut?new Date(session.clockOut).getTime():null;
+    return{
+      clockIn:start>=dayStart&&start<dayEnd?employeeClockTime(session.clockIn):"قبل اليوم",
+      clockOut:end===null?"مستمر الآن":end>=dayStart&&end<dayEnd?employeeClockTime(session.clockOut):"بعد اليوم"
+    };
+  });
+}
 function employeeWorkDayCount(employeeId,bounds,now=Date.now()){
   return sessionDailyHours(state.employeeShifts.filter(s=>s.employeeId===employeeId),bounds,now,true).size;
 }
@@ -1601,6 +1616,7 @@ function latestEmployeePayment(employeeId){
   return state.payrollPayments.filter(p=>p.employeeId===employeeId).sort((a,b)=>new Date(b.paidAt)-new Date(a.paidAt))[0]||null;
 }
 function employeeTime(value){return value?new Date(value).toLocaleString("ar-EG",{day:"numeric",month:"short",hour:"2-digit",minute:"2-digit"}):"—"}
+function employeeClockTime(value){let date=new Date(value);return Number.isFinite(date.getTime())?date.toLocaleTimeString("ar-EG",{hour:"2-digit",minute:"2-digit"}):"—"}
 function employeeHours(value){return Number(value||0).toLocaleString("en-US",{minimumFractionDigits:2,maximumFractionDigits:2})}
 function employeeDateTimeInput(value){
   if(!value)return"";
@@ -1788,10 +1804,10 @@ function renderEmployeeDailyRows(){
     let dailyHours=employeeDailyHours(employee.id,bounds,nowMs);
     let values=dates.map(date=>{
       let key=[date.getFullYear(),String(date.getMonth()+1).padStart(2,"0"),String(date.getDate()).padStart(2,"0")].join("-");
-      return dailyHours.get(key)||0;
+      return{hours:dailyHours.get(key)||0,sessions:employeeSessionsForDay(employee.id,date,nowMs)};
     });
-    let total=values.reduce((sum,hours)=>sum+hours,0);
-    return `<tr><td><b>${esc(employee.name)}</b></td>${values.map(hours=>`<td>${employeeHours(hours)} ساعة</td>`).join("")}<td><b>${employeeHours(total)} ساعة</b></td></tr>`;
+    let total=values.reduce((sum,day)=>sum+day.hours,0);
+    return `<tr><td><b>${esc(employee.name)}</b></td>${values.map(day=>`<td>${employeeHours(day.hours)} ساعة${day.sessions.length?`<small style="display:block;white-space:nowrap">${day.sessions.map(session=>`دخول: ${esc(session.clockIn)}<br>خروج: ${esc(session.clockOut)}`).join("<hr>")}</small>`:""}</td>`).join("")}<td><b>${employeeHours(total)} ساعة</b></td></tr>`;
   }).join("");
 }
 function employeeModal(employeeId){
