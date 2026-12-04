@@ -276,6 +276,7 @@ body>*:not(#printArea){display:none!important}
       <div class="toolbar">
         <input id="menuMgrSearch" placeholder="ابحث في المنيو..." style="width:240px">
         <button class="secondary" id="addToCurrentCatBtn" style="display:none">➕ إضافة صنف داخل هذا القسم</button>
+        <button class="danger" id="deleteCurrentCatBtn" style="display:none">🗑 حذف القسم الحالي</button>
       </div>
       <div class="tablewrap">
         <table>
@@ -1398,8 +1399,13 @@ function renderMenuMgr(){
   if(!cats.includes(mgrActiveCat))mgrActiveCat="الكل";
   $("mgrCats").innerHTML=cats.map(c=>`<button class="cat ${c===mgrActiveCat?"active":""}" data-mcat="${esc(c)}">${esc(c)}</button>`).join("");
   let addBtn=$("addToCurrentCatBtn");
-  if(mgrActiveCat!=="الكل"){addBtn.style.display="";addBtn.textContent="➕ إضافة صنف داخل ("+mgrActiveCat+")"}
-  else addBtn.style.display="none";
+  let deleteBtn=$("deleteCurrentCatBtn");
+  if(mgrActiveCat!=="الكل"){
+    addBtn.style.display="";addBtn.textContent="➕ إضافة صنف داخل ("+mgrActiveCat+")";
+    deleteBtn.style.display="";deleteBtn.textContent="🗑 حذف القسم ("+mgrActiveCat+")";
+  }else{
+    addBtn.style.display="none";deleteBtn.style.display="none";
+  }
 
   let q=($("menuMgrSearch").value||"").trim();
   $("menuMgrRows").innerHTML=MENU.map((x,idx)=>({x,idx}))
@@ -1457,6 +1463,29 @@ function addCategoryWithItemsModal(){
 $("addCatMultiBtn").onclick=addCategoryWithItemsModal;
 $("addMenuItemBtn").onclick=()=>menuItemModal(null);
 $("addToCurrentCatBtn").onclick=()=>menuItemModal(null,mgrActiveCat);
+$("deleteCurrentCatBtn").onclick=()=>{
+  let cat=mgrActiveCat;
+  if(cat==="الكل")return;
+  let removedCount=MENU.filter(item=>item.c===cat).length;
+  openModal("تأكيد حذف القسم",`<p>هل تريد حذف القسم <b>${esc(cat)}</b>؟</p><p>سيتم حذف <b>${removedCount}</b> صنفًا تابعًا له أيضًا.</p>`,async()=>{
+    if(mgrActiveCat!==cat)return;
+    let previousMenu=MENU.slice(),previousCategories=CATEGORIES.slice();
+    MENU=MENU.filter(item=>item.c!==cat);
+    CATEGORIES=CATEGORIES.filter(category=>category!==cat);
+    if(!await saveMenu()){
+      MENU=previousMenu;CATEGORIES=previousCategories;renderMenuMgr();return;
+    }
+    if(!await dbPut("categories",CATEGORIES)){
+      MENU=previousMenu;CATEGORIES=previousCategories;
+      if(!await saveMenu())toast("⚠️ تعذر استرجاع أصناف القسم بعد فشل الحذف");
+      renderMenuMgr();return;
+    }
+    mgrActiveCat="الكل";
+    if(activeCat===cat)activeCat="الكل";
+    renderCats();renderItems();renderMenuMgr();
+    toast(`تم حذف القسم "${cat}" وأصنافه ✅`);
+  });
+};
 $("topMenuEditBtn").onclick=()=>switchView("menuMgr");
 $("resetMenuBtn").onclick=async()=>{
   let previous=MENU.slice(),present=new Set(MENU.map(x=>x.c+"|"+x.n));
