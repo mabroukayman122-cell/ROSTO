@@ -435,6 +435,15 @@ body>*:not(#printArea){display:none!important}
 
   <section class="view" id="view-reports">
     <div class="panel section">
+      <h2>إحصائيات وسجل تحويلات المحفظة الإلكترونية</h2>
+      <div class="cardgrid">
+        <div class="metric"><span>عدد التحويلات</span><strong id="walletPaymentCount">0</strong></div>
+        <div class="metric"><span>إجمالي المبالغ المحولة</span><strong id="walletPaymentTotal">0 ج.م</strong></div>
+      </div>
+      <p class="footnote">كل عملية بيع بطريقة دفع "محفظة إلكترونية" تُحفظ تلقائيًا هنا برقم الفاتورة وتاريخها.</p>
+      <div class="tablewrap"><table><thead><tr><th>رقم الفاتورة</th><th>التاريخ والوقت</th><th>العميل</th><th>الكاشير</th><th>نوع الطلب</th><th>المبلغ</th></tr></thead><tbody id="walletPaymentRows"></tbody></table></div>
+    </div>
+    <div class="panel section">
       <h2>سجل الفواتير وحالة التحصيل</h2>
       <div class="tablewrap"><table><thead><tr><th>رقم</th><th>الوقت</th><th>الكاشير</th><th>العميل</th><th>النوع</th><th>الحالة</th><th>الإجمالي</th><th>طباعة</th></tr></thead><tbody id="invoiceRows"></tbody></table></div>
     </div>
@@ -1397,7 +1406,7 @@ function renderMenuMgr(){
     .filter(({x})=>(mgrActiveCat==="الكل"||x.c===mgrActiveCat)&&(!q||x.n.includes(q)||x.c.includes(q)))
     .map(({x,idx})=>{
       let pr=x.v?x.v.map(v=>`${esc(v.s)}: <b>${money(v.p)}</b>`).join(" | "):`<b>${money(x.p)}</b>`;
-      return `<tr><td>${esc(x.c)}</td><td><b>${esc(x.n)}</b></td><td>${pr}</td><td style="white-space:nowrap"><button class="secondary" data-me="${idx}">تعديل السعر/الاسم</button> <button class="danger" data-md="${idx}">حذف</button></td></tr>`;
+      return `<tr><td>${esc(x.c)}</td><td><b>${esc(x.n)}</b></td><td>${pr}</td><td style="white-space:nowrap"><button class="secondary" data-me="${idx}">تعديل السعر/الاسم</button> <button class="danger" data-md="${idx}">🗑 حذف الصنف</button></td></tr>`;
     }).join("")||'<tr><td colspan="4">لا توجد أصناف في هذا القسم</td></tr>';
 }
 
@@ -1462,7 +1471,15 @@ $("mgrCats").onclick=e=>{let b=e.target.closest("[data-mcat]");if(b){mgrActiveCa
 $("menuMgrRows").onclick=async e=>{
   let b=e.target.closest("button");if(!b)return;
   if(b.dataset.me!=null)menuItemModal(+b.dataset.me);
-  else if(b.dataset.md!=null){let previous=MENU.slice();MENU.splice(+b.dataset.md,1);if(!await saveMenu()){MENU=previous;renderMenuMgr();return}renderCats();renderItems();renderMenuMgr();toast("تم حذف الصنف")}
+  else if(b.dataset.md!=null){
+    let idx=+b.dataset.md,item=MENU[idx];if(!item)return;
+    openModal("تأكيد حذف الصنف",`<p>هل تريد حذف الصنف <b>${esc(item.n)}</b> من قسم <b>${esc(item.c)}</b>؟</p>`,async()=>{
+      if(MENU[idx]!==item)return;
+      let previous=MENU.slice();MENU.splice(idx,1);
+      if(!await saveMenu()){MENU=previous;renderMenuMgr();return}
+      renderCats();renderItems();renderMenuMgr();toast("تم حذف الصنف من المنيو ✅");
+    });
+  }
 };
 
 function renderZonesMgr(){
@@ -2220,6 +2237,12 @@ $("importDataInp").onchange=async e=>{
 };
 
 function renderReports(){
+  let walletPayments=state.orders.filter(o=>o.payment==="محفظة إلكترونية").slice().sort((a,b)=>new Date(b.date)-new Date(a.date));
+  $("walletPaymentCount").textContent=String(walletPayments.length);
+  $("walletPaymentTotal").textContent=money(walletPayments.reduce((sum,o)=>sum+(Number(o.total)||0),0));
+  $("walletPaymentRows").innerHTML=walletPayments.map(o=>`
+    <tr><td>#${o.no}</td><td>${fdt(o.date)}</td><td>${esc(o.customer||"—")}</td><td>${esc(o.cashier||"—")}</td><td>${esc(o.type)}</td><td><b>${money(o.total)}</b></td></tr>
+  `).join("")||'<tr><td colspan="6">لا توجد تحويلات محفظة مسجلة بعد</td></tr>';
   $("invoiceRows").innerHTML=state.orders.slice(-300).reverse().map(o=>{
     let st=o.status==="prep"?'<span style="color:var(--gold)">🍳 تحت التجهيز</span>':o.status==="delivery"?'<span style="color:#7dd3fc">🛵 تحت التوصيل</span>':'<span style="color:var(--green)">✅ تم التحصيل</span>';
     return `<tr><td>#${o.no}</td><td>${fdt(o.date)}</td><td>${esc(o.cashier||"—")}</td><td>${esc(o.customer||"—")}</td><td>${esc(o.type)}</td><td>${st}</td><td><b>${money(o.total)}</b></td><td><button class="secondary" data-reprint="${esc(o.id)}" style="padding:5px 9px">🖨</button></td></tr>`;
