@@ -350,7 +350,7 @@ body>*:not(#printArea){display:none!important}
     </div>
     <div class="panel section">
       <h3>ملخص ساعات الأسبوع حسب الموظف والأيام</h3>
-      <p class="footnote">كل يوم يعرض إجمالي الساعات وأوقات الدخول والخروج لكل تسجيل. الشيفت المكتمل يُضاف لإجمالي اليوم، وتظل ساعات كل الشيفتات محفوظة لحساب القبض. اختر تاريخًا لعرض أسبوعه.</p>
+      <p class="footnote">كل يوم يعرض ساعات فترة القبض الحالية وأوقات الدخول والخروج. بعد قبض الموظف يبدأ إجماليه من وقت القبض، مع بقاء سجل الحضور محفوظًا. استخدم «قبض الكل وتصفير الأسبوع» لبدء فترة جديدة للجميع.</p>
       <div class="employee-controls">
         <label class="employee-week">التاريخ داخل الأسبوع <input type="date" id="employeeDailyWeekDate"></label>
         <span class="pill" id="employeeDailyWeekLabel"></span>
@@ -1591,16 +1591,16 @@ function sessionDailyHours(sessions,bounds,now=Date.now(),includeOpen=false){
   });
   return days;
 }
-function employeeDailyHours(employeeId,bounds,now=Date.now()){
-  return sessionDailyHours(state.employeeShifts.filter(s=>s.employeeId===employeeId),bounds,now);
+function employeeDailyHours(employeeId,bounds,now=Date.now(),includeOpen=false){
+  return sessionDailyHours(state.employeeShifts.filter(s=>s.employeeId===employeeId),bounds,now,includeOpen);
 }
-function employeeSessionsForDay(employeeId,date,now=Date.now()){
+function employeeSessionsForDay(employeeId,date,now=Date.now(),bounds=null){
   let dayStart=new Date(date.getFullYear(),date.getMonth(),date.getDate()).getTime();
   let dayEnd=new Date(date.getFullYear(),date.getMonth(),date.getDate()+1).getTime();
   return state.employeeShifts.filter(session=>{
     if(session.employeeId!==employeeId)return false;
     let start=new Date(session.clockIn).getTime(),end=session.clockOut?new Date(session.clockOut).getTime():now;
-    return start<dayEnd&&end>dayStart&&start<=now;
+    return start<dayEnd&&end>dayStart&&start<=now&&(!bounds||(start<bounds.endMs&&end>bounds.startMs));
   }).map(session=>{
     let start=new Date(session.clockIn).getTime(),end=session.clockOut?new Date(session.clockOut).getTime():null;
     return{
@@ -1787,7 +1787,9 @@ function renderEmployeeDailyRows(){
     $("employeeDailyWeekDate").value=[now.getFullYear(),String(now.getMonth()+1).padStart(2,"0"),String(now.getDate()).padStart(2,"0")].join("-");
   }
   let chosen=new Date($("employeeDailyWeekDate").value+"T12:00:00");
-  let bounds=employeePayBounds(chosen),dates=[];
+  let bounds=employeePayBounds(chosen),currentBounds=employeePayBounds(new Date());
+  let isCurrentWeek=bounds.startMs===currentBounds.startMs&&bounds.endMs===currentBounds.endMs;
+  let dates=[];
   for(let offset=0;offset<7;offset++){
     let date=new Date(bounds.start);
     date.setDate(date.getDate()+offset);
@@ -1801,13 +1803,23 @@ function renderEmployeeDailyRows(){
   }
   let nowMs=Date.now(),employees=state.employees.slice().sort((a,b)=>a.name.localeCompare(b.name,"ar"));
   $("employeeDailyRows").innerHTML=employees.map(employee=>{
-    let dailyHours=employeeDailyHours(employee.id,bounds,nowMs);
+    let employeeBounds=isCurrentWeek?employeePayBounds(new Date(),employee.id):bounds;
+    let dailyBounds={...bounds,startMs:Math.max(bounds.startMs,employeeBounds.startMs)};
+    let dailyHours=employeeDailyHours(employee.id,dailyBounds,nowMs,true);
+    let payStats=employeeWeekStats(employee.id,employeeBounds);
+    let hasCurrentAmount=payStats.hours>0||payStats.advances>0||payStats.deductions>0;
+    let lastPayment=latestEmployeePayment(employee.id);
+    let payButton=hasCurrentAmount
+      ?`<button class="success" data-weekly-pay-employee-id="${esc(employee.id)}">💰 قبض وطباعة</button>`
+      :lastPayment
+        ?`<button class="secondary" data-weekly-reprint-payment-id="${esc(lastPayment.id)}">إعادة طباعة الإيصال</button>`
+        :`<button class="secondary" disabled>لا توجد مستحقات</button>`;
     let values=dates.map(date=>{
       let key=[date.getFullYear(),String(date.getMonth()+1).padStart(2,"0"),String(date.getDate()).padStart(2,"0")].join("-");
-      return{hours:dailyHours.get(key)||0,sessions:employeeSessionsForDay(employee.id,date,nowMs)};
+      return{hours:dailyHours.get(key)||0,sessions:employeeSessionsForDay(employee.id,date,nowMs,dailyBounds)};
     });
     let total=values.reduce((sum,day)=>sum+day.hours,0);
-    return `<tr><td><b>${esc(employee.name)}</b></td>${values.map(day=>`<td>${employeeHours(day.hours)} ساعة${day.sessions.length?`<small style="display:block;white-space:nowrap">${day.sessions.map(session=>`دخول: ${esc(session.clockIn)}<br>خروج: ${esc(session.clockOut)}`).join("<hr>")}</small>`:""}</td>`).join("")}<td><b>${employeeHours(total)} ساعة</b></td></tr>`;
+    return `<tr><td><b>${esc(employee.name)}</b><div class="employee-actions" style="margin-top:6px">${payButton}</div></td>${values.map(day=>`<td>${employeeHours(day.hours)} ساعة${day.sessions.length?`<small style="display:block;white-space:nowrap">${day.sessions.map(session=>`دخول: ${esc(session.clockIn)}<br>خروج: ${esc(session.clockOut)}`).join("<hr>")}</small>`:""}</td>`).join("")}<td><b>${employeeHours(total)} ساعة</b></td></tr>`;
   }).join("");
 }
 function employeeModal(employeeId){
@@ -1971,6 +1983,17 @@ $("employeePayday").onchange=async()=>{
   let previous=state.paydayWeekday;state.paydayWeekday=value;
   if(!await persistState()){state.paydayWeekday=previous;$("employeePayday").value=String(previous);return}
   renderEmployees();toast("تم حفظ يوم القبض الأسبوعي وتحديث الحسابات ✅");
+};
+$("employeeDailyRows").onclick=e=>{
+  let button=e.target.closest("button[data-weekly-pay-employee-id],button[data-weekly-reprint-payment-id]");
+  if(!button)return;
+  if(button.dataset.weeklyReprintPaymentId){
+    let payment=state.payrollPayments.find(x=>x.id===button.dataset.weeklyReprintPaymentId);
+    if(payment){printEmployeePayrollReceipt(payment);toast("تمت إعادة طباعة آخر إيصال ✅")}
+    return;
+  }
+  let employee=state.employees.find(x=>x.id===button.dataset.weeklyPayEmployeeId);
+  if(employee)employeePayrollModal(employee);
 };
 $("employeeRows").onclick=async e=>{
   let button=e.target.closest("button[data-employee-action]");if(!button)return;
