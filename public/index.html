@@ -616,7 +616,9 @@ function cloudSame(a,b){return cloudCanonical(a)===cloudCanonical(b)}
 function cloudSnapshot(){return{menu:cloudClone(MENU),categories:cloudClone(CATEGORIES),zones:cloudClone(ZONES),drivers:cloudClone(DRIVERS),settings:cloudClone(S),state:cloudClone(state)}}
 function cloudValidatePayload(payload){
   let stateArrays=["shifts","customers","orders","employees","employeeShifts","advances","deductions","payrollPayments","expenses"];
-  if(!payload||!Array.isArray(payload.menu)||!Array.isArray(payload.categories)||!Array.isArray(payload.zones)||!Array.isArray(payload.drivers)||!payload.settings||typeof payload.settings!=="object"||Array.isArray(payload.settings)||!payload.state||typeof payload.state!=="object"||stateArrays.some(key=>!Array.isArray(payload.state[key])))throw new Error("بيانات السحابة غير مكتملة أو غير صالحة");
+  if(!payload||!Array.isArray(payload.menu)||!Array.isArray(payload.categories)||!Array.isArray(payload.zones)||!Array.isArray(payload.drivers)||!payload.settings||typeof payload.settings!=="object"||Array.isArray(payload.settings)||!payload.state||typeof payload.state!=="object")throw new Error("بيانات السحابة غير مكتملة أو غير صالحة");
+  stateArrays.forEach(key=>{if(!Array.isArray(payload.state[key]))payload.state[key]=[]});
+  if(!payload.state.shiftCounter||!Number.isFinite(Number(payload.state.shiftCounter)))payload.state.shiftCounter=0;
   return payload;
 }
 function cloudArrayKey(path){
@@ -719,7 +721,18 @@ async function cloudSaveLocalPayload(payload){
   renderMenuMgr();renderZonesMgr();renderDriversMgr();renderEmployees();initDrawerUI();renderCashierSelect();
   $("optReceipt").checked=S.printReceipt!==false;$("optKitchen").checked=S.printKitchen!==false;
 }
-async function cloudSaveBase(payload,version){CLOUD.base=cloudClone(payload);CLOUD.version=version;await dbPut("cloudBase",CLOUD.base)}
+async function cloudSaveBase(payload,version){
+  CLOUD.base=cloudClone(payload);CLOUD.version=Number(version)||0;
+  if(DBH){
+    await dbReq("kv","readwrite",s=>{
+      s.put(CLOUD.base,"cloudBase");
+      s.put(CLOUD.version,"cloudVersion");
+    });
+  }else{
+    localStorage.setItem("rf_fb_cloudBase",JSON.stringify(CLOUD.base));
+    localStorage.setItem("rf_fb_cloudVersion",String(CLOUD.version));
+  }
+}
 async function cloudSyncCycle(){
   if(!CLOUD.session||!CLOUD.url||!CLOUD.apiKey||CLOUD.busy)return;
   CLOUD.busy=true;
@@ -756,7 +769,13 @@ async function cloudSyncCycle(){
         if(CLOUD.conflict){toast("تم دمج تعديلات الأجهزة؛ راجع آخر تغييراتك");CLOUD.conflict=false}
         return;
       }
-      let response=await cloudRequest("/rest/v1/rosto_shared_data?id=eq.1&version=eq."+encodeURIComponent(row.version),{method:"PATCH",headers:{"Content-Type":"application/json",Prefer:"return=representation"},body:JSON.stringify({payload:current,version:row.version+1,updated_at:new Date().toISOString(),updated_by:CLOUD.session.user_id})});
+      let response;
+      try{
+        response=await cloudRequest("/rest/v1/rosto_shared_data?id=eq.1&version=eq."+encodeURIComponent(row.version),{method:"PATCH",headers:{"Content-Type":"application/json",Prefer:"return=representation"},body:JSON.stringify({payload:current,version:row.version+1,updated_at:new Date().toISOString(),updated_by:CLOUD.session.user_id})});
+      }catch(error){
+        if(String(error.message).includes("(409)")||String(error.message).includes("(412)"))continue;
+        throw error;
+      }
       let updated=await response.json();if(!updated.length)continue;
       await cloudSaveBase(updated[0].payload,updated[0].version);
       CLOUD.ready=true;cloudSetStatus("☁️ متصل · مزامنة شغالة",true);
@@ -772,6 +791,7 @@ function cloudScheduleSync(){
   clearTimeout(CLOUD.pushTimer);CLOUD.pushTimer=setTimeout(()=>cloudSyncCycle(),500);
 }
 function cloudStartPolling(){clearInterval(CLOUD.timer);CLOUD.timer=setInterval(()=>cloudSyncCycle(),4000)}
+window.addEventListener("online",()=>{if(CLOUD.session)cloudSyncCycle()});
 function cloudIsServiceRole(apiKey){
   if(apiKey.startsWith("sb_secret_"))return true;
   try{
@@ -796,7 +816,7 @@ async function cloudConnect(urlText,key,email,password){
   CLOUD.url=nextUrl;CLOUD.apiKey=apiKey;
   CLOUD.session={...session,user_id:session.user?.id,expires_at:session.expires_at||Math.floor(Date.now()/1000)+(session.expires_in||3600)};
   if(!CLOUD.session.user_id)throw new Error("لم يُرجع تسجيل الدخول هوية المستخدم");
-  if(changed){CLOUD.base=null;CLOUD.version=0;await dbPut("cloudBase",null)}
+  if(changed){CLOUD.base=null;CLOUD.version=0;await cloudSaveBase(null,0)}
   cloudStoreConfig();CLOUD.ready=false;cloudSetStatus("☁️ جاري الاتصال...",false);
   await cloudSyncCycle();
   if(!CLOUD.ready)throw new Error("تم تسجيل الدخول لكن تعذرت مزامنة البيانات. راجع إعداد الجدول والصلاحيات");
@@ -813,7 +833,7 @@ async function cloudSendPasswordRecovery(){
     if(!response.ok)throw await cloudResponseError(response);
     if(CLOUD.url!==config.url||CLOUD.apiKey!==config.apiKey){
       clearInterval(CLOUD.timer);CLOUD.ready=false;CLOUD.session=null;CLOUD.base=null;CLOUD.version=0;
-      CLOUD.url=config.url;CLOUD.apiKey=config.apiKey;await dbPut("cloudBase",null);
+      CLOUD.url=config.url;CLOUD.apiKey=config.apiKey;await cloudSaveBase(null,0);
       cloudSetStatus("☁️ غير متصل · البيانات محلية",false);
     }
     cloudStoreConfig();
@@ -901,7 +921,7 @@ function openCloudSettings(){
 }
 async function cloudDisconnect(){
   clearInterval(CLOUD.timer);clearTimeout(CLOUD.pushTimer);CLOUD.ready=false;CLOUD.session=null;CLOUD.base=null;CLOUD.version=0;
-  cloudStoreConfig();await dbPut("cloudBase",null);cloudSetStatus("☁️ غير متصل · البيانات محلية",false);toast("تم فصل المزامنة من هذا الجهاز");
+  cloudStoreConfig();await cloudSaveBase(null,0);cloudSetStatus("☁️ غير متصل · البيانات محلية",false);toast("تم فصل المزامنة من هذا الجهاز");
 }
 async function dbPut(k,v){
   if(!DBH){try{localStorage.setItem("rf_fb_"+k,JSON.stringify(v));if(["menu","categories","zones","drivers","settings","state"].includes(k))cloudScheduleSync();return true}catch{toast("⚠️ مساحة الحفظ ممتلئة");return false}}
@@ -2425,6 +2445,7 @@ async function boot(){
     let g=k=>dbReq("kv","readonly",s=>s.get(k));
     let m=await g("menu"),ca=await g("categories"),z=await g("zones"),d=await g("drivers"),st=await g("settings"),sv=await g("state");
     CLOUD.base=await g("cloudBase")||null;
+    CLOUD.version=Number(await g("cloudVersion"))||0;
     if(m)MENU=m;else dbPut("menu",MENU);
     if(ca)CATEGORIES=[...new Set([...ca,...MENU.map(x=>x.c)])];else dbPut("categories",CATEGORIES);
     if(z)ZONES=z;else dbPut("zones",ZONES);
@@ -2442,6 +2463,7 @@ async function boot(){
       let f=k=>{let v=localStorage.getItem("rf_fb_"+k);return v?JSON.parse(v):null};
       let m=f("menu"),ca=f("categories"),z=f("zones"),d=f("drivers"),st=f("settings"),sv=f("state"),ords=f("orders");
       CLOUD.base=f("cloudBase");
+      let savedCloudVersion=f("cloudVersion");CLOUD.version=Number(savedCloudVersion)||0;
       if(m)MENU=m;if(z)ZONES=z;if(d)DRIVERS=d;if(st)S=Object.assign(S,st);
       if(ca)CATEGORIES=[...new Set([...ca,...MENU.map(x=>x.c)])];
       if(sv)state=Object.assign({shift:null,shifts:[],customers:[],employees:[],employeeShifts:[],advances:[],deductions:[],payrollPayments:[],expenses:[],paydayWeekday:6},sv,{orders:ords||[]});
