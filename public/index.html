@@ -713,8 +713,9 @@ async function cloudReadRow(metaOnly){
   if(!metaOnly)cloudValidatePayload(rows[0].payload);return rows[0];
 }
 async function cloudSaveLocalPayload(payload){
-  cloudValidatePayload(payload);
-  let next=cloudClone(payload),orders=next.state.orders;
+  let next=cloudClone(payload);
+  cloudValidatePayload(next);
+  let orders=next.state.orders;
   let {orders:_orders,...rest}=next.state,nextNo=orders.reduce((max,o)=>Math.max(max,Number(o.no)||0),0);
   if(DBH){
     await new Promise((resolve,reject)=>{
