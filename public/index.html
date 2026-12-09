@@ -613,11 +613,30 @@ function cloudCanonical(value){
   return JSON.stringify(value);
 }
 function cloudSame(a,b){return cloudCanonical(a)===cloudCanonical(b)}
-function cloudSnapshot(){return{menu:cloudClone(MENU),categories:cloudClone(CATEGORIES),zones:cloudClone(ZONES),drivers:cloudClone(DRIVERS),settings:cloudClone(S),state:cloudClone(state)}}
+function cloudEnsureOrderIds(orders){
+  const occurrences=new Map(),usedIds=new Set(orders.filter(order=>typeof order?.id==="string"&&order.id).map(order=>order.id));
+  orders.forEach(order=>{
+    if(!order||typeof order!=="object"||Array.isArray(order))throw new Error("بيانات طلب غير صالحة");
+    if(typeof order.id==="string"&&order.id)return;
+    const signature=cloudCanonical({...order,id:null});
+    let hash=2166136261;
+    for(let i=0;i<signature.length;i++)hash=Math.imul(hash^signature.charCodeAt(i),16777619);
+    const occurrence=occurrences.get(signature)||0;
+    occurrences.set(signature,occurrence+1);
+    let id="RF-LEGACY-"+(hash>>>0).toString(36)+"-"+occurrence,suffix=1;
+    while(usedIds.has(id))id="RF-LEGACY-"+(hash>>>0).toString(36)+"-"+occurrence+"-"+suffix++;
+    order.id=id;usedIds.add(id);
+  });
+}
+function cloudSnapshot(){
+  let payload={menu:cloudClone(MENU),categories:cloudClone(CATEGORIES),zones:cloudClone(ZONES),drivers:cloudClone(DRIVERS),settings:cloudClone(S),state:cloudClone(state)};
+  cloudEnsureOrderIds(payload.state.orders);return payload;
+}
 function cloudValidatePayload(payload){
   let stateArrays=["shifts","customers","orders","employees","employeeShifts","advances","deductions","payrollPayments","expenses"];
   if(!payload||!Array.isArray(payload.menu)||!Array.isArray(payload.categories)||!Array.isArray(payload.zones)||!Array.isArray(payload.drivers)||!payload.settings||typeof payload.settings!=="object"||Array.isArray(payload.settings)||!payload.state||typeof payload.state!=="object")throw new Error("بيانات السحابة غير مكتملة أو غير صالحة");
   stateArrays.forEach(key=>{if(!Array.isArray(payload.state[key]))payload.state[key]=[]});
+  cloudEnsureOrderIds(payload.state.orders);
   if(!payload.state.shiftCounter||!Number.isFinite(Number(payload.state.shiftCounter)))payload.state.shiftCounter=0;
   return payload;
 }
