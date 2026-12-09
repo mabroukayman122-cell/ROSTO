@@ -1,5 +1,6 @@
 {
   "name": "rosto",
+  "account_id": "3cbb9584cf5c27184ad392fbcf876be7",
   "compatibility_date": "2026-12-09",
   "assets": {
     "directory": "./public"
