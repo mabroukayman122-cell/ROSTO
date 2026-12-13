@@ -125,6 +125,7 @@ th{background:#272c33;color:#f4d36b;position:sticky;top:0}
 html,body{background:#fff!important}
 body>*:not(#printArea){display:none!important}
 #printArea{display:block;direction:rtl;font-family:Tahoma,Arial,sans-serif;color:#000;width:76mm;margin:0 auto}
+#printArea .tk{break-inside:avoid;overflow:visible}
 #printArea.weekly-report{page:weeklyReport;width:auto;margin:0}
 .weekly-payroll-report{width:100%;color:#000;font-family:Tahoma,Arial,sans-serif}
 .weekly-payroll-report h1{text-align:center;font-size:20px;margin:0 0 5px}
@@ -138,17 +139,34 @@ body>*:not(#printArea){display:none!important}
 .tk{padding:3mm 2mm;page-break-after:always;font-size:13px;line-height:1.55;color:#000}
 .tk hr{border:0;border-top:1px dashed #000;margin:5px 0}
 .tk table{width:100%;min-width:0;border-collapse:collapse}
+.cashier-receipt{width:72mm;margin:0 auto;padding:2mm 1mm;font-size:12px;line-height:1.4}
+.cashier-receipt .receipt-header{text-align:center;font-weight:900;font-size:16px}
+.cashier-receipt .receipt-info{font-size:11.5px;margin:2px 0}
 .tk td{border:0;padding:2px 0;font-size:13px;color:#000;text-align:right}
 .tk td:last-child{text-align:left}
 .tc{text-align:center}.big{font-size:18px;font-weight:900}
 .rw{display:flex;justify-content:space-between;gap:8px}
 .kit{font-size:20px;font-weight:900;margin:5px 0}
 .note{font-size:15px;font-weight:700}
+.shift-summary{width:72mm;margin:0 auto;padding:2mm 1mm;font-size:12px;line-height:1.35}
+.shift-summary .shift-logo{font-size:20px;font-weight:900;letter-spacing:1px}
+.shift-summary .shift-title{font-size:14px;font-weight:800;margin-top:-2px}
+.shift-summary .shift-id{font-size:12px;font-weight:800}
+.shift-summary .shift-meta{font-size:10.5px;margin:3px 0}
+.shift-summary .shift-line{display:flex;justify-content:space-between;align-items:center;gap:6px;padding:4px 0;border-bottom:1px dotted #777}
+.shift-summary .shift-line span:first-child{font-weight:700}
+.shift-summary .shift-line strong{text-align:left;white-space:nowrap}
+.shift-summary .shift-net{border:2px solid #000;border-radius:3px;margin-top:6px;padding:7px 6px;font-size:16px;font-weight:900}
+.shift-summary .shift-foot{font-size:9.5px;text-align:center;margin-top:5px}
+.shift-summary .shift-items-title{font-size:13px;font-weight:900;margin-top:6px}
+.shift-summary .shift-item{display:flex;align-items:flex-start;gap:4px;padding:3px 0;border-bottom:1px dotted #aaa;font-size:11.5px}
+.shift-summary .shift-item strong{min-width:22px}
 }
 
 .pv{display:flex;gap:14px;flex-wrap:wrap;justify-content:center;align-items:flex-start}
 .pvp{text-align:center}.pvp .cap{font-size:12px;color:#ffe18a;margin-bottom:5px;font-weight:700}
 .pv .tk{background:#fff;color:#000;width:290px;padding:12px 10px;text-align:right;font-size:13px;line-height:1.55;box-shadow:0 4px 14px #000a;border-radius:3px}
+.pv .shift-summary{width:290px;padding:12px 10px;font-size:13px}
 .pv .tk hr{border:0;border-top:1px dashed #000;margin:5px 0}
 .pv .tk table{width:100%;min-width:0;border-collapse:collapse}
 .pv .tk td{border:0;padding:2px 0;font-size:13px;color:#000;text-align:right}
@@ -175,7 +193,7 @@ body>*:not(#printArea){display:none!important}
     <span class="pill" id="cloudTopStatus">☁️ المزامنة غير مفعّلة</span>
     <span class="pill" id="shiftStatus">الشفت: مفتوح</span>
     <div class="cashier-switch"><label for="currentCashierSelect">الكاشير</label><select id="currentCashierSelect" aria-label="الكاشير الحالي"></select></div>
-    <button class="secondary" id="addCashierBtn" title="إضافة كاشير">➕ إضافة كاشير</button>
+    <button class="secondary" id="addCashierBtn" title="إضافة كاشير">إضافة كاشير</button>
     <button class="secondary" id="topDriversBtn" style="padding:6px 11px;font-size:12px;border-color:var(--blue);color:#7dd3fc">🛵 السائقين</button>
     <button class="secondary" id="topMenuEditBtn" style="padding:6px 11px;font-size:12px;border-color:var(--gold);color:#ffe18a">🍔 تعديل المنيو والعروض</button>
   </div>
@@ -188,6 +206,7 @@ body>*:not(#printArea){display:none!important}
   <button class="tab" data-view="zonesMgr">📍 مناطق التوصيل</button>
   <button class="tab" data-view="driversMgr">🛵 إدارة السائقين</button>
   <button class="tab" data-view="employees">👥 الموظفين</button>
+  <button class="tab" data-view="inventory">📦 المخزن والبضاعة</button>
   <button class="tab" data-view="shifts">🔒 الشفتات والإغلاق</button>
   <button class="tab" data-view="reports">📊 التقارير</button>
   <button class="tab" data-view="customers">👥 العملاء</button>
@@ -378,6 +397,48 @@ body>*:not(#printArea){display:none!important}
     </div>
   </section>
 
+  <section class="view" id="view-inventory">
+    <div class="panel section">
+      <div class="heading">
+        <div><h2>المخزن والبضاعة</h2><p>أضف الغيش والفراخ واللحوم وكل ما يتم شراؤه، وسجّل الكميات الواردة والصرف والتعديلات</p></div>
+        <button class="primary" id="addInventoryItemBtn">➕ إضافة بضاعة جديدة</button>
+      </div>
+      <div class="toolbar">
+        <input id="inventorySearch" placeholder="ابحث باسم البضاعة..." style="width:260px">
+        <select id="inventoryPeriod">
+          <option value="today">اليوم</option>
+          <option value="yesterday">امبارح</option>
+          <option value="10days">آخر 10 أيام</option>
+          <option value="month" selected>الشهر الحالي</option>
+          <option value="custom">فترة مخصصة</option>
+        </select>
+        <label class="field" style="display:none" id="inventoryFromLabel">من<input id="inventoryFrom" type="date"></label>
+        <label class="field" style="display:none" id="inventoryToLabel">إلى<input id="inventoryTo" type="date"></label>
+        <button class="secondary" id="inventoryRefreshBtn">تحديث المخزون</button>
+      </div>
+      <div class="cardgrid">
+        <div class="metric"><span>عدد أصناف المخزن</span><strong id="inventoryCount">0</strong></div>
+        <div class="metric"><span>قيمة المخزون الحالي</span><strong id="inventoryValue">0 ج.م</strong></div>
+        <div class="metric"><span>مشتريات الفترة الجارية</span><strong id="inventoryPurchases">0 ج.م</strong></div>
+      </div>
+      <div class="tablewrap">
+        <table>
+          <thead><tr><th>البضاعة</th><th>الكمية</th><th>السعر</th><th>إجراءات</th></tr></thead>
+          <tbody id="inventoryRows"></tbody>
+        </table>
+      </div>
+    </div>
+    <div class="panel section">
+      <h3>سجل حركة المخزن</h3>
+      <div class="tablewrap">
+        <table>
+          <thead><tr><th>التاريخ</th><th>البضاعة</th><th>النوع</th><th>الكمية</th><th>التكلفة</th><th>ملاحظات</th><th>الشفت</th></tr></thead>
+          <tbody id="inventoryMovementRows"></tbody>
+        </table>
+      </div>
+    </div>
+  </section>
+
   <section class="view" id="view-shifts">
     <div class="panel section">
       <h2>الشفتات وإغلاق الوردية وحماية البيانات</h2>
@@ -393,6 +454,7 @@ body>*:not(#printArea){display:none!important}
         <button class="secondary" id="unlockShiftCash">🔓 إظهار إجمالي فلوس الشفت</button>
         <button class="primary" id="openShift">فتح شفت جديد</button>
         <button class="danger" id="closeShift">🔒 إغلاق الشفت</button>
+        <button class="yellow" id="printShiftBtn">🖨 طباعة خلاص الشفت</button>
         <button class="success" id="addExpenseBtn">➕ تسجيل مصروف</button>
         <button class="danger" id="resetTrialDataBtn">🧪 تصفير بيانات التجربة</button>
       </div>
@@ -431,8 +493,34 @@ body>*:not(#printArea){display:none!important}
       <p class="footnote" id="persistNote">البيانات محفوظة تلقائياً على هذا الجهاز، وتُزامَن بين الأجهزة بعد إعداد الاتصال السحابي.</p>
     </div>
     <div class="panel section">
+      <h3>تجميع البضائع والمبيعات حسب الفترة</h3>
+      <div class="toolbar">
+        <select id="salesPeriod">
+          <option value="today">اليوم</option>
+          <option value="yesterday">امبارح</option>
+          <option value="10days">آخر 10 أيام</option>
+          <option value="month" selected>الشهر الحالي</option>
+          <option value="custom">فترة مخصصة</option>
+        </select>
+        <label class="field" style="display:none" id="salesFromLabel">من<input id="salesFrom" type="date"></label>
+        <label class="field" style="display:none" id="salesToLabel">إلى<input id="salesTo" type="date"></label>
+        <button class="secondary" id="applySalesPeriod">تطبيق الفترة</button>
+      </div>
+      <div class="cardgrid">
+        <div class="metric"><span>الفواتير في الفترة</span><strong id="salesPeriodOrders">0</strong></div>
+        <div class="metric"><span>القطع المباعة</span><strong id="salesPeriodPieces">0</strong></div>
+        <div class="metric"><span>إجمالي البضاعة المباعة</span><strong id="salesPeriodTotal">0 ج.م</strong></div>
+      </div>
+      <div class="tablewrap">
+        <table>
+          <thead><tr><th>الصنف / العرض</th><th>الكمية المباعة</th><th>سعر الوحدة</th><th>إجمالي المبيعات</th></tr></thead>
+          <tbody id="salesPeriodRows"></tbody>
+        </table>
+      </div>
+    </div>
+    <div class="panel section">
       <h3>سجل الشفتات</h3>
-      <div class="tablewrap"><table><thead><tr><th>الشفت</th><th>بداية</th><th>نهاية</th><th>الفواتير</th><th>المبيعات</th><th>المصروفات</th><th>الصافي</th></tr></thead><tbody id="shiftRows"></tbody></table></div>
+      <div class="tablewrap"><table><thead><tr><th>الشفت</th><th>بداية</th><th>نهاية</th><th>الفواتير</th><th>المبيعات</th><th>المصروفات</th><th>الصافي</th><th>عرض</th></tr></thead><tbody id="shiftRows"></tbody></table></div>
     </div>
   </section>
 
@@ -633,7 +721,7 @@ function cloudSnapshot(){
   cloudEnsureOrderIds(payload.state.orders);return payload;
 }
 function cloudValidatePayload(payload){
-  let stateArrays=["shifts","customers","orders","employees","employeeShifts","advances","deductions","payrollPayments","expenses"];
+  let stateArrays=["shifts","customers","orders","employees","employeeShifts","advances","deductions","payrollPayments","expenses","inventory","inventoryMovements"];
   if(!payload||!Array.isArray(payload.menu)||!Array.isArray(payload.categories)||!Array.isArray(payload.zones)||!Array.isArray(payload.drivers)||!payload.settings||typeof payload.settings!=="object"||Array.isArray(payload.settings)||!payload.state||typeof payload.state!=="object")throw new Error("بيانات السحابة غير مكتملة أو غير صالحة");
   stateArrays.forEach(key=>{if(!Array.isArray(payload.state[key]))payload.state[key]=[]});
   cloudEnsureOrderIds(payload.state.orders);
@@ -738,7 +826,7 @@ async function cloudSaveLocalPayload(payload){
   MENU=next.menu;CATEGORIES=next.categories;ZONES=next.zones;DRIVERS=next.drivers;S=next.settings;state=next.state;NEXTNO=nextNo;
   normalizeEmployeeState();normalizeCashierSettings();shiftUnlocked=false;
   syncDriversSelect();syncPosZones();renderCats();renderItems();renderCart();renderTracker();renderShifts();renderReports();renderCustomers();
-  renderMenuMgr();renderZonesMgr();renderDriversMgr();renderEmployees();initDrawerUI();renderCashierSelect();
+  renderMenuMgr();renderZonesMgr();renderDriversMgr();renderEmployees();renderInventory();initDrawerUI();renderCashierSelect();
   $("optReceipt").checked=S.printReceipt!==false;$("optKitchen").checked=S.printKitchen!==false;
 }
 async function cloudSaveBase(payload,version){
@@ -1065,7 +1153,7 @@ let state=(()=>{
   return emptyState();
 })();
 
-function emptyState(){return{shift:null,shifts:[],customers:[],orders:[],employees:[],employeeShifts:[],advances:[],deductions:[],payrollPayments:[],expenses:[],shiftCounter:0,paydayWeekday:6}}
+function emptyState(){return{shift:null,shifts:[],customers:[],orders:[],employees:[],employeeShifts:[],advances:[],deductions:[],payrollPayments:[],expenses:[],inventory:[],inventoryMovements:[],shiftCounter:0,paydayWeekday:6}}
 function isStarterDemoOrder(o){
   const examples={
     "RF-1001":{no:1,customer:"محمود عبد الله",total:340,items:[["نصف فرخة",150,1],["بيتزا روستو — كبير",170,1]]},
@@ -1123,6 +1211,8 @@ function normalizeEmployeeState(){
   if(!Array.isArray(state.deductions))state.deductions=[];
   if(!Array.isArray(state.payrollPayments))state.payrollPayments=[];
   if(!Array.isArray(state.expenses))state.expenses=[];
+  if(!Array.isArray(state.inventory))state.inventory=[];
+  if(!Array.isArray(state.inventoryMovements))state.inventoryMovements=[];
   let latestShiftNo=state.shifts.reduce((max,shift)=>Math.max(max,Number(String(shift.id).match(/^SH-(\d+)/)?.[1])||0),0);
   state.shiftCounter=Math.max(Number(state.shiftCounter)||0,latestShiftNo);
   let payday=Number(state.paydayWeekday);
@@ -2136,6 +2226,215 @@ $("employeeActivityRows").onclick=e=>{
 };
 setInterval(()=>{if($("view-employees").classList.contains("active"))renderEmployees()},60000);
 
+function localStartOfDay(d){let x=new Date(d);x.setHours(0,0,0,0);return x}
+function salesPeriodBounds(){
+  let mode=$("salesPeriod")?.value||"month";
+  let now=new Date();
+  let from=localStartOfDay(now),to=new Date(now);
+  if(mode==="today"){to.setHours(23,59,59,999)}
+  if(mode==="yesterday"){from.setDate(from.getDate()-1);to=localStartOfDay(now);to.setMilliseconds(-1)}
+  if(mode==="10days"){from.setDate(from.getDate()-9);to.setHours(23,59,59,999)}
+  if(mode==="month"){from=new Date(now.getFullYear(),now.getMonth(),1);to.setHours(23,59,59,999)}
+  if(mode==="custom"){
+    from=$("salesFrom")?.value?new Date($("salesFrom").value+"T00:00:00"):localStartOfDay(now);
+    to=$("salesTo")?.value?new Date($("salesTo").value+"T23:59:59.999"):new Date(now);
+  }
+  return{from,to}
+}
+function renderSalesPeriod(){
+  if(!$("salesPeriodRows"))return;
+  let{from,to}=salesPeriodBounds();
+  let orders=state.orders.filter(o=>{let d=new Date(o.date);return d>=from&&d<=to});
+  let groups=new Map(),pieces=0,total=0;
+  orders.forEach(o=>{
+    total+=Number(o.total)||0;
+    (o.items||[]).forEach(i=>{
+      let qty=Number(i.qty)||0,price=Number(i.price)||0,key=i.name||"صنف غير معروف";
+      pieces+=qty;
+      let g=groups.get(key)||{name:key,qty:0,total:0,prices:new Map()};
+      g.qty+=qty;g.total+=qty*price;g.prices.set(price,(g.prices.get(price)||0)+qty);groups.set(key,g);
+    });
+  });
+  $("salesPeriodOrders").textContent=String(orders.length);
+  $("salesPeriodPieces").textContent=String(pieces);
+  $("salesPeriodTotal").textContent=money(total);
+  let rows=[...groups.values()].sort((a,b)=>b.qty-a.qty);
+  $("salesPeriodRows").innerHTML=rows.map(g=>{
+    let prices=[...g.prices.entries()].map(([price,qty])=>g.prices.size>1?money(price)+" × "+qty:money(price)).join(" · ");
+    return `<tr><td><b>${esc(g.name)}</b></td><td>${g.qty}</td><td>${prices||"0 ج.م"}</td><td><b>${money(g.total)}</b></td></tr>`;
+  }).join("")||'<tr><td colspan="4">لا توجد مبيعات في هذه الفترة</td></tr>';
+}
+function openShiftDetails(shiftId){
+  let shift=state.shifts.find(s=>s.id===shiftId);
+  if(!shift&&state.shift?.id===shiftId)shift=state.shift;
+  if(!shift)return;
+  let orders=state.orders.filter(o=>o.shiftId===shiftId),expenses=state.expenses.filter(x=>x.shiftId===shiftId);
+  let total=orders.reduce((sum,o)=>sum+(Number(o.total)||0),0),expenseTotal=expenses.reduce((sum,o)=>sum+(Number(o.amount)||0),0);
+  let pieceCount=orders.reduce((sum,o)=>sum+(o.items||[]).reduce((s,i)=>s+(Number(i.qty)||0),0),0),itemMap=new Map();
+  orders.forEach(o=>(o.items||[]).forEach(i=>{
+    let qty=Number(i.qty)||0,price=Number(i.price)||0,key=i.name||"صنف غير معروف";
+    let g=itemMap.get(key)||{qty:0,total:0};g.qty+=qty;g.total+=qty*price;itemMap.set(key,g);
+  }));
+  openModal("عرض الشفت "+esc(shift.id),`
+    <p class="footnote">من ${esc(fdt(shift.start))} · إلى ${esc(shift.end?fdt(shift.end):"مفتوح الآن")}</p>
+    <div class="cardgrid" style="grid-template-columns:repeat(3,minmax(0,1fr));margin-top:0">
+      <div class="metric"><span>الفواتير</span><strong>${orders.length}</strong></div>
+      <div class="metric"><span>القطع المباعة</span><strong>${pieceCount}</strong></div>
+      <div class="metric"><span>الصافي</span><strong>${money(total-expenseTotal)}</strong></div>
+    </div>
+    <h3>البضائع المباعة</h3>
+    <div class="tablewrap"><table><thead><tr><th>الصنف</th><th>الكمية</th><th>المبيعات</th></tr></thead><tbody>${[...itemMap.entries()].sort((a,b)=>b[1].qty-a[1].qty).map(([name,g])=>`<tr><td>${esc(name)}</td><td>${g.qty}</td><td>${money(g.total)}</td></tr>`).join("")||'<tr><td colspan="3">لا توجد مبيعات</td></tr>'}</tbody></table></div>
+    <h3 style="margin-top:12px">الفواتير</h3>
+    <div class="tablewrap"><table><thead><tr><th>رقم</th><th>الوقت</th><th>العميل</th><th>الإجمالي</th></tr></thead><tbody>${orders.slice().sort((a,b)=>new Date(a.date)-new Date(b.date)).map(o=>`<tr><td>#${o.no}</td><td>${fdt(o.date)}</td><td>${esc(o.customer||"—")}</td><td>${money(o.total)}</td></tr>`).join("")||'<tr><td colspan="4">لا توجد فواتير</td></tr>'}</tbody></table></div>
+  `,null);
+}
+function renderInventory(){
+  function periodBounds(){
+    let mode=$("inventoryPeriod")?.value||"month",now=new Date();
+    let from=new Date(now.getFullYear(),now.getMonth(),1),to=new Date(now);
+    if(mode==="today"){from=new Date(now);from.setHours(0,0,0,0);to.setHours(23,59,59,999)}
+    if(mode==="yesterday"){from=new Date(now);from.setDate(from.getDate()-1);from.setHours(0,0,0,0);to=new Date(from);to.setHours(23,59,59,999)}
+    if(mode==="10days"){from=new Date(now);from.setDate(from.getDate()-9);from.setHours(0,0,0,0);to.setHours(23,59,59,999)}
+    if(mode==="month"){from=new Date(now.getFullYear(),now.getMonth(),1);to.setHours(23,59,59,999)}
+    if(mode==="custom"){from=$("inventoryFrom")?.value?new Date($("inventoryFrom").value+"T00:00:00"):from;to=$("inventoryTo")?.value?new Date($("inventoryTo").value+"T23:59:59.999"):new Date(now)}
+    return{from,to};
+  }
+  normalizeEmployeeState();
+  let search=($("inventorySearch")?.value||"").trim();
+  let items=state.inventory.filter(x=>!search||x.name.includes(search)||String(x.category||"").includes(search));
+  let value=state.inventory.reduce((sum,x)=>sum+(Number(x.qty)||0)*(Number(x.cost)||0),0);
+  let bounds=periodBounds();
+  let periodMovements=state.inventoryMovements.filter(x=>{let d=new Date(x.date);return d>=bounds.from&&d<=bounds.to});
+  let purchaseTotal=periodMovements.filter(x=>x.type==="شراء").reduce((sum,x)=>sum+(Number(x.cost)||0)*(Number(x.qty)||0),0);
+  $("inventoryCount").textContent=String(state.inventory.length);
+  $("inventoryValue").textContent=money(value);
+  $("inventoryPurchases").textContent=money(purchaseTotal);
+  $("inventoryRows").innerHTML=items.map(x=>{
+    return `<tr><td><b>${esc(x.name)}</b></td><td><b>${Number(x.qty)||0}</b></td><td><b>${money(x.cost||0)}</b></td><td><div class="employee-actions"><button class="success" data-inventory-purchase="${esc(x.id)}">شراء وارد</button><button class="secondary" data-inventory-use="${esc(x.id)}">صرف</button><button class="yellow" data-inventory-edit="${esc(x.id)}">تعديل</button><button class="danger" data-inventory-delete="${esc(x.id)}">حذف</button></div></td></tr>`;
+  }).join("")||'<tr><td colspan="4">لا توجد بضاعة مسجلة في المخزن بعد</td></tr>';
+  $("inventoryMovementRows").innerHTML=periodMovements.slice().sort((a,b)=>new Date(b.date)-new Date(a.date)).slice(0,300).map(x=>{
+    let typeStyle=x.type==="شراء"?"color:var(--green)":x.type==="صرف"?"color:var(--gold)": "color:#7dd3fc";
+    return `<tr><td>${fdt(x.date)}</td><td><b>${esc(x.name)}</b></td><td><span style="${typeStyle}">${esc(x.type)}</span></td><td>${Number(x.qty)||0} ${esc(x.unit||"")}</td><td>${x.cost?money((Number(x.qty)||0)*(Number(x.cost)||0)):"—"}</td><td>${esc(x.note||"—")}</td><td>${esc(x.shiftId||"—")}</td></tr>`;
+  }).join("")||'<tr><td colspan="7">لا توجد حركة مخزن مسجلة بعد</td></tr>';
+}
+function inventoryItemModal(item=null){
+  let isNew=!item;
+  openModal(isNew?"إضافة بضاعة للمخزن":"تعديل بيانات البضاعة",`
+    <label class="field">اسم البضاعة<input id="invName" value="${esc(item?.name||"")}"></label>
+    <div class="fields">
+      <label class="field">الكمية<input id="invQty" type="number" min="0" step="0.001" value="${item?(Number(item.qty)||0):0}"></label>
+      <label class="field">السعر<input id="invCost" type="number" min="0" step="0.01" value="${item?(Number(item.cost)||0):0}"></label>
+    </div>
+  `,async()=>{
+    let name=$("invName").value.trim();
+    if(!name)return toast("اكتب اسم البضاعة");
+    let unit=item?.unit||"قطعة",qty=Number($("invQty").value)||0,cost=Number($("invCost").value)||0;
+    if(qty<0||cost<0)return toast("الكمية والتكلفة يجب أن تكونا غير سالبتين");
+    if(isNew){
+      let previous=state.inventory.slice(),next={id:"INV-"+Date.now()+"-"+Math.random().toString(36).slice(2,7),name,unit,qty,cost};
+      state.inventory.unshift(next);
+      if(!await persistState()){state.inventory=previous;renderInventory();return}
+      if(qty>0){state.inventoryMovements.unshift({id:"MOV-"+Date.now()+"-"+Math.random().toString(36).slice(2,7),itemId:next.id,name,unit,qty,cost,type:"رصيد افتتاحي",date:new Date().toISOString(),note:"الرصيد الابتدائي عند إضافة البضاعة",shiftId:state.shift?.id||null});await persistState()}
+    }else{
+      let previous={name:item.name,unit:item.unit,qty:item.qty,cost:item.cost};Object.assign(item,{name,unit,qty,cost});
+      if(!await persistState()){Object.assign(item,previous);renderInventory();return}
+    }
+    renderInventory();toast("تم حفظ بيانات المخزن ✅");
+  });
+}
+function inventoryMovementModal(item,type){
+  let purchase=type==="شراء";
+  openModal(purchase?"تسجيل شراء وارد":"صرف بضاعة من المخزن",`
+    <div class="metric" style="margin-bottom:10px"><span>البضاعة</span><strong style="color:#f8f7f3">${esc(item.name)}</strong></div>
+    <div class="fields">
+      <label class="field">الكمية (${esc(item.unit)})<input id="invMoveQty" type="number" min="0.001" step="0.001" value="1"></label>
+      ${purchase?`<label class="field">سعر الوحدة<input id="invMoveCost" type="number" min="0" step="0.01" value="${Number(item.cost)||0}"></label>`:""}
+    </div>
+    <label class="field">ملاحظات<input id="invMoveNote" placeholder="${purchase?"اسم المورد أو فاتورة الشراء":"سبب الصرف أو اسم المستهلك"}"></label>
+  `,async()=>{
+    let qty=Number($("invMoveQty").value)||0,cost=purchase?(Number($("invMoveCost").value)||0):(Number(item.cost)||0);
+    if(qty<=0)return toast("الكمية يجب أن تكون أكبر من صفر");
+    if(!purchase&&qty>(Number(item.qty)||0))return toast("الكمية المطلوبة أكبر من الرصيد المتاح");
+    let previousQty=Number(item.qty)||0,costBefore=Number(item.cost)||0;
+    item.qty=purchase?previousQty+qty:previousQty-qty;if(purchase)item.cost=cost;
+    let movement={id:"MOV-"+Date.now()+"-"+Math.random().toString(36).slice(2,7),itemId:item.id,name:item.name,unit:item.unit,qty,cost,type:purchase?"شراء":"صرف",date:new Date().toISOString(),note:$("invMoveNote").value.trim(),shiftId:state.shift?.id||null};
+    state.inventoryMovements.unshift(movement);
+    if(!await persistState()){item.qty=previousQty;item.cost=costBefore;state.inventoryMovements.shift();renderInventory();return}
+    renderInventory();toast(purchase?"تم تسجيل شراء البضاعة ✅":"تم تسجيل صرف البضاعة ✅");
+  });
+}
+$("addInventoryItemBtn")?.addEventListener("click",()=>inventoryItemModal());
+$("inventorySearch")?.addEventListener("input",renderInventory);
+$("inventoryRefreshBtn")?.addEventListener("click",()=>{renderInventory();toast("تم تحديث المخزون")});
+$("inventoryPeriod")?.addEventListener("change",()=>{
+  let custom=$("inventoryPeriod").value==="custom";
+  $("inventoryFromLabel").style.display=custom?"grid":"none";$("inventoryToLabel").style.display=custom?"grid":"none";
+  if(custom){let now=new Date(),monthStart=new Date(now.getFullYear(),now.getMonth(),1);$("inventoryFrom").value=monthStart.toISOString().slice(0,10);$("inventoryTo").value=now.toISOString().slice(0,10)}
+  renderInventory();
+});
+$("inventoryFrom")?.addEventListener("change",renderInventory);
+$("inventoryTo")?.addEventListener("change",renderInventory);
+document.querySelector("#inventoryRows")?.addEventListener("click",async e=>{
+  let button=e.target.closest("button");if(!button)return;
+  let id=button.dataset.inventoryPurchase||button.dataset.inventoryUse||button.dataset.inventoryEdit||button.dataset.inventoryDelete;
+  let item=state.inventory.find(x=>x.id===id);if(!item)return;
+  if(button.dataset.inventoryPurchase)inventoryMovementModal(item,"شراء");
+  else if(button.dataset.inventoryUse)inventoryMovementModal(item,"صرف");
+  else if(button.dataset.inventoryEdit)inventoryItemModal(item);
+  else openModal("حذف بضاعة من المخزن",`<p>هل تريد حذف <b>${esc(item.name)}</b> وسجل حركة الصنف؟</p>`,async()=>{
+    let previousInventory=state.inventory.slice(),previousMovements=state.inventoryMovements.slice();
+    state.inventory=state.inventory.filter(x=>x.id!==item.id);state.inventoryMovements=state.inventoryMovements.filter(x=>x.itemId!==item.id);
+    if(!await persistState()){state.inventory=previousInventory;state.inventoryMovements=previousMovements;renderInventory();return}
+    renderInventory();toast("تم حذف البضاعة");
+  });
+});
+
+function printShiftSummary(shiftId){
+  let shift=state.shifts.find(s=>s.id===shiftId);
+  if(!shift&&state.shift?.id===shiftId)shift=state.shift;
+  if(!shift){
+    if(state.shifts[0])shift=state.shifts[0];else return toast("لا يوجد شفت للطباعة");
+  }
+  let orders=state.orders.filter(o=>o.shiftId===shift.id);
+  let expenses=state.expenses.filter(x=>x.shiftId===shift.id);
+  let total=orders.reduce((sum,o)=>sum+(Number(o.total)||0),0);
+  let expenseTotal=expenses.reduce((sum,x)=>sum+(Number(x.amount)||0),0);
+  let pieces=orders.reduce((sum,o)=>sum+(o.items||[]).reduce((s,i)=>s+(Number(i.qty)||0),0),0);
+  let itemMap=new Map();
+  orders.forEach(o=>(o.items||[]).forEach(i=>{
+    let qty=Number(i.qty)||0,key=i.name||"صنف غير معروف";
+    itemMap.set(key,(itemMap.get(key)||0)+qty);
+  }));
+  let itemLines=[...itemMap.entries()].sort((a,b)=>b[1]-a[1]).map(([name,qty])=>`<div class="shift-item"><strong>${qty}</strong><span> × </span><span>${esc(name)}</span></div>`).join("");
+  pvOrder=null;
+  pvShiftSummaryHTML=`<div class="tk shift-summary">
+    <div class="tc shift-logo">ROSTO FIRE</div>
+    <div class="tc shift-title">خلاص الشفت</div>
+    <hr>
+    <div class="tc shift-id">${esc(shift.id)}</div>
+    <div class="shift-meta">بداية: ${esc(fdt(shift.start))}</div>
+    <div class="shift-meta">نهاية: ${esc(shift.end?fdt(shift.end):"مفتوح الآن")}</div>
+    <hr>
+    <div class="shift-line"><span>عدد الفواتير</span><strong>${orders.length}</strong></div>
+    <div class="shift-line"><span>القطع المباعة</span><strong>${pieces}</strong></div>
+    <hr>
+    <div class="shift-items-title">تفاصيل الأصناف المباعة</div>
+    ${itemLines||'<div class="shift-meta">لا توجد أصناف مباعة</div>'}
+    <hr>
+    <div class="shift-line"><span>إجمالي المبيعات</span><strong>${money(total)}</strong></div>
+    <div class="shift-line"><span>المصروفات</span><strong>${money(expenseTotal)}</strong></div>
+    <div class="shift-line shift-net"><span>الصافي</span><strong>${money(total-expenseTotal)}</strong></div>
+    <div class="shift-foot">تاريخ الطباعة: ${esc(fdt(new Date()))}</div>
+  </div>`;
+  $("pvBody").innerHTML='<div class="pvp"><div class="cap">خلاص الشفت - معاينة الطباعة</div>'+pvShiftSummaryHTML+'</div>';
+  $("pvBg").classList.add("show");
+}
+$("printShiftBtn")?.addEventListener("click",()=>{
+  let id=state.shift?.id||state.shifts[0]?.id;
+  if(!id)return toast("لا يوجد شفت للطباعة");
+  printShiftSummary(id);
+});
+
 function renderShifts(){
   let cur=state.shift?state.orders.filter(o=>o.shiftId===state.shift.id):[];
   let expenses=state.shift?state.expenses.filter(x=>x.shiftId===state.shift.id):[];
@@ -2149,8 +2448,30 @@ function renderShifts(){
   $("shiftExpenses").textContent=money(expenseTotal);
   $("shiftNet").textContent=shiftUnlocked?money(salesTotal-expenseTotal):"🔒 مخفي";
   $("expenseRows").innerHTML=state.expenses.map(x=>`<tr><td>${fdt(x.createdAt)}</td><td>${esc(x.description)}</td><td>${money(x.amount)}</td><td>${esc(x.shiftId||"—")}</td><td>${state.shift&&x.shiftId===state.shift.id?`<button class="danger" data-expense-delete="${esc(x.id)}" style="padding:5px 9px">حذف</button>`:"—"}</td></tr>`).join("")||'<tr><td colspan="5">لا توجد مصروفات مسجلة</td></tr>';
-  $("shiftRows").innerHTML=state.shifts.map(s=>`<tr><td>${esc(s.id)}</td><td>${new Date(s.start).toLocaleTimeString("ar-EG")}</td><td>${s.end?new Date(s.end).toLocaleTimeString("ar-EG"):"مفتوح"}</td><td>${s.count||0}</td><td>${money(s.total||0)}</td><td>${money(s.expenseTotal||0)}</td><td>${money(s.netTotal??((s.total||0)-(s.expenseTotal||0)))}</td></tr>`).join("")||'<tr><td colspan="7">لا توجد شفتات مغلقة بعد</td></tr>';
+  let activeRow=state.shift?`<tr><td><b>${esc(state.shift.id)}</b></td><td>${fdt(state.shift.start)}</td><td><span style="color:var(--green)">مفتوح الآن</span></td><td>${cur.length}</td><td>${money(salesTotal)}</td><td>${money(expenseTotal)}</td><td>${shiftUnlocked?money(salesTotal-expenseTotal):"🔒 مخفي"}</td><td><button class="secondary" data-open-shift="${esc(state.shift.id)}" style="padding:5px 9px">عرض</button><button class="yellow" data-print-shift="${esc(state.shift.id)}" style="padding:5px 9px;margin-inline-start:5px">طباعة</button></td></tr>`:"";
+  $("shiftRows").innerHTML=activeRow+state.shifts.map(s=>`<tr><td><b>${esc(s.id)}</b></td><td>${fdt(s.start)}</td><td>${s.end?fdt(s.end):"مفتوح"}</td><td>${s.count||0}</td><td>${money(s.total||0)}</td><td>${money(s.expenseTotal||0)}</td><td>${money(s.netTotal??((s.total||0)-(s.expenseTotal||0)))}</td><td><button class="secondary" data-open-shift="${esc(s.id)}" style="padding:5px 9px">عرض</button><button class="yellow" data-print-shift="${esc(s.id)}" style="padding:5px 9px;margin-inline-start:5px">طباعة</button></td></tr>`).join("")||(!activeRow?'<tr><td colspan="8">لا توجد شفتات مسجلة بعد</td></tr>':"");
+  renderSalesPeriod();
 }
+document.querySelector("#shiftRows")?.addEventListener("click",e=>{
+  let openButton=e.target.closest("[data-open-shift]");
+  if(openButton)return openShiftDetails(openButton.dataset.openShift);
+  let printButton=e.target.closest("[data-print-shift]");
+  if(printButton)printShiftSummary(printButton.dataset.printShift);
+});
+$("salesPeriod")?.addEventListener("change",()=>{
+  let custom=$("salesPeriod").value==="custom";
+  $("salesFromLabel").style.display=custom?"grid":"none";
+  $("salesToLabel").style.display=custom?"grid":"none";
+  if(custom){
+    let now=new Date(),monthStart=new Date(now.getFullYear(),now.getMonth(),1);
+    $("salesFrom").value=monthStart.toISOString().slice(0,10);
+    $("salesTo").value=now.toISOString().slice(0,10);
+  }
+  renderSalesPeriod();
+});
+$("applySalesPeriod")?.addEventListener("click",renderSalesPeriod);
+$("salesFrom")?.addEventListener("change",renderSalesPeriod);
+$("salesTo")?.addEventListener("change",renderSalesPeriod);
 function askShiftPass(onOk){
   openModal("🔒 تأكيد باسوورد الشفت",`
     <label class="field">أدخل باسوورد الشفت<input id="shiftPassInp" type="password" placeholder="******"></label>
@@ -2181,6 +2502,7 @@ $("closeShift").onclick=()=>askShiftPass(async()=>{
   state.shift=null;shiftUnlocked=false;
   if(!await persistState()){state.shift=previousShift;state.shifts=previousShifts;renderShifts();return}
   renderShifts();
+  printShiftSummary(sh.id);
   let saved=await saveShiftToFolder(sh,cur);
   toast("تم إغلاق الشفت · الإجمالي: "+money(tot)+(saved?" · اتحفظ في الفولدر 📁":""));
 });
@@ -2215,7 +2537,7 @@ $("resetTrialDataBtn").onclick=()=>openModal("🧪 تصفير بيانات ال�
   <label class="field">تأكيد التصفير<input id="resetTrialConfirm" placeholder="اكتب: تصفير"></label>
 `,async()=>{
   if($("resetTrialConfirm").value.trim()!=="تصفير"){toast("اكتب كلمة «تصفير» لتأكيد العملية");return}
-  let nextState={...state,shift:null,shifts:[],customers:[],orders:[],employeeShifts:[],advances:[],deductions:[],payrollPayments:[],expenses:[]};
+  let nextState={...state,shift:null,shifts:[],customers:[],orders:[],employeeShifts:[],advances:[],deductions:[],payrollPayments:[],expenses:[],inventory:[],inventoryMovements:[]};
   let {orders:_orders,...rest}=nextState;
   try{
     if(DBH){
@@ -2276,6 +2598,8 @@ $("importDataInp").onchange=async e=>{
         deductions:mergeBy(state.deductions||[],d.state.deductions||[],x=>x.id),
         payrollPayments:mergeBy(state.payrollPayments||[],d.state.payrollPayments||[],x=>x.id),
         expenses:mergeBy(state.expenses||[],d.state.expenses||[],x=>x.id),
+        inventory:mergeBy(state.inventory||[],d.state.inventory||[],x=>x.id),
+        inventoryMovements:mergeBy(state.inventoryMovements||[],d.state.inventoryMovements||[],x=>x.id),
       orders:mergeBy(state.orders||[],d.state.orders,x=>x.id)
     };
     let orderIds=new Set((state.orders||[]).map(o=>o.id));
@@ -2304,8 +2628,8 @@ $("importDataInp").onchange=async e=>{
     }
     MENU=nextMenu;CATEGORIES=nextCategories;ZONES=nextZones;DRIVERS=nextDrivers;S=nextSettings;state=nextState;NEXTNO=nextNo;
     syncDriversSelect();syncPosZones();renderCats();renderItems();renderCart();renderTracker();
-    renderMenuMgr();renderZonesMgr();renderDriversMgr();renderShifts();renderReports();renderCustomers();
-    initDrawerUI();renderCashierSelect();$("optReceipt").checked=S.printReceipt!==false;$ ("optKitchen").checked=S.printKitchen!==false;
+    renderMenuMgr();renderZonesMgr();renderDriversMgr();renderShifts();renderReports();renderCustomers();renderInventory();
+    initDrawerUI();renderCashierSelect();$("optReceipt").checked=S.printReceipt!==false;$("optKitchen").checked=S.printKitchen!==false;
     cloudScheduleSync();
     toast("تم دمج النسخة الاحتياطية دون حذف البيانات الحالية ✅");
   }catch{toast("فشل دمج النسخة؛ لم تتغير البيانات الحالية")}
@@ -2359,6 +2683,7 @@ function switchView(v){
   if(v==="reports")renderReports();
   if(v==="customers")renderCustomers();
   if(v==="employees")renderEmployees();
+  if(v==="inventory")renderInventory();
 }
 
 document.querySelectorAll(".tab").forEach(b=>b.onclick=()=>switchView(b.dataset.view));
@@ -2398,8 +2723,8 @@ function receiptHTML(o){
   let rows=o.items.map(i=>`<tr><td class="receipt-name">${esc(i.name)}<small class="receipt-unit">سعر الوحدة: ${money(i.price)}</small></td><td class="receipt-qty">${i.qty}</td><td class="receipt-line-total">${money(i.price*i.qty)}</td></tr>`).join("");
   let sub=o.sub??o.items.reduce((a,i)=>a+i.price*i.qty,0);
   let addr=o.address?((o.zoneName?o.zoneName+" - ":"")+o.address):"";
-  return `<div class="tk"><div class="tc big">ROSTO FIRE</div><div class="tc">روستو منور بأهله</div><hr>
-  <div>فاتورة #${o.no} · ${esc(o.type)}</div><div>${fdt(o.date)}</div><div>الكاشير: ${esc(o.cashier||"—")}</div>
+  return `<div class="tk cashier-receipt"><div class="receipt-header">ROSTO FIRE</div><div class="tc receipt-info">روستو منور بأهله</div><hr>
+  <div class="receipt-info">فاتورة #${o.no} · ${esc(o.type)}</div><div class="receipt-info">${fdt(o.date)}</div><div class="receipt-info">الكاشير: ${esc(o.cashier||"—")}</div>
   ${o.customer?`<div>العميل: ${esc(o.customer)}</div>`:""}${o.phone?`<div>تليفون: ${esc(o.phone)}</div>`:""}${addr?`<div>العنوان: ${esc(addr)}</div>`:""}<hr>
   <table class="receipt-table"><thead><tr><th>الصنف</th><th>الكمية</th><th>الإجمالي</th></tr></thead><tbody>${rows}</tbody></table><hr>
   <div class="rw"><span>المجموع</span><span>${sub}</span></div>
@@ -2439,14 +2764,15 @@ function printOrder(o){
 $("optReceipt").onchange=async()=>{let old=S.printReceipt;S.printReceipt=$("optReceipt").checked;if(!await saveSet()){S.printReceipt=old;$("optReceipt").checked=old!==false}};
 $("optKitchen").onchange=async()=>{let old=S.printKitchen;S.printKitchen=$("optKitchen").checked;if(!await saveSet()){S.printKitchen=old;$("optKitchen").checked=old!==false}};
 function sampleOrder(){return{id:"RF-SAMPLE",no:57,date:new Date().toISOString(),type:"دليفري",payment:"كاش",cashier:"أيمن مبروك",customer:"محمد أحمد",phone:"01012345678",zoneName:"ميت غمر",address:"شارع النصر - عمارة 14 - الدور 3",notes:"بدون بصل",items:[{name:"بيتزا ميكس جبن — كبير",price:135,qty:1,c:"البيتزا"},{name:"فطيرة نوتيلا",price:80,qty:1,c:"فطير حلو"},{name:"سندوتش كفتة",price:80,qty:2,c:"سندوتشات فحم"},{name:"كريب فراخ",price:100,qty:1,c:"الكريب"},{name:"سندوتش شاورما",price:80,qty:1,c:"سندوتشات فحم"},{name:"فتة شاورما — صغير",price:85,qty:1,c:"الفتة"},{name:"طحينة — صغير",price:10,qty:2,c:"المقبلات الباردة"}],sub:660,fee:30,disc:0,total:690,status:"prep"}}
-let pvOrder=null;
+let pvOrder=null,pvShiftSummaryHTML=null;
 function showPreview(o){
   pvOrder=o;
+  pvShiftSummaryHTML=null;
   $("pvBody").innerHTML='<div class="pvp"><div class="cap">🧾 فاتورة العميل</div>'+receiptHTML(o)+'</div>'+kitchenList(o).map(t=>'<div class="pvp"><div class="cap">👨‍🍳 تذكرة المطبخ</div>'+t+'</div>').join("");
   $("pvBg").classList.add("show");
 }
-$("pvClose").onclick=()=>$("pvBg").classList.remove("show");
-$("pvPrint").onclick=()=>{if(pvOrder)printOrder(pvOrder)};
+$("pvClose").onclick=()=>{$("pvBg").classList.remove("show");pvShiftSummaryHTML=null};
+$("pvPrint").onclick=()=>{if(pvShiftSummaryHTML){$("printArea").classList.remove("weekly-report");$("printArea").innerHTML=pvShiftSummaryHTML;$("pvBg").classList.remove("show");schedulePrint()}else if(pvOrder)printOrder(pvOrder)};
 $("testPrintBtn").onclick=()=>showPreview(sampleOrder());
 $("invoiceRows").onclick=e=>{let b=e.target.closest("[data-reprint]");if(!b)return;let o=state.orders.find(x=>x.id===b.dataset.reprint);if(o)printOrder(o)};
 
@@ -2474,7 +2800,7 @@ async function boot(){
     DIRH=(await g("dirHandle"))||null;
     if(sv){
       let ords=await dbReq("orders","readonly",s=>s.getAll());
-      state=Object.assign({shift:null,shifts:[],customers:[],employees:[],employeeShifts:[],advances:[],deductions:[],payrollPayments:[],expenses:[],paydayWeekday:6},sv,{orders:ords.sort((a,b)=>a.no-b.no)});
+      state=Object.assign({shift:null,shifts:[],customers:[],employees:[],employeeShifts:[],advances:[],deductions:[],payrollPayments:[],expenses:[],inventory:[],inventoryMovements:[],paydayWeekday:6},sv,{orders:ords.sort((a,b)=>a.no-b.no)});
     }else{persistState();state.orders.forEach(dbSaveOrder)}
     syncNo();
   }catch(e){
@@ -2486,7 +2812,7 @@ async function boot(){
       let savedCloudVersion=f("cloudVersion");CLOUD.version=Number(savedCloudVersion)||0;
       if(m)MENU=m;if(z)ZONES=z;if(d)DRIVERS=d;if(st)S=Object.assign(S,st);
       if(ca)CATEGORIES=[...new Set([...ca,...MENU.map(x=>x.c)])];
-      if(sv)state=Object.assign({shift:null,shifts:[],customers:[],employees:[],employeeShifts:[],advances:[],deductions:[],payrollPayments:[],expenses:[],paydayWeekday:6},sv,{orders:ords||[]});
+      if(sv)state=Object.assign({shift:null,shifts:[],customers:[],employees:[],employeeShifts:[],advances:[],deductions:[],payrollPayments:[],expenses:[],inventory:[],inventoryMovements:[],paydayWeekday:6},sv,{orders:ords||[]});
     }catch{}
     toast("⚠️ قاعدة البيانات مش شغالة هنا ("+DBERR+") · شغّال بتخزين مؤقت محدود");
   }
@@ -2713,7 +3039,12 @@ $("saveFolderNowBtn").onclick=async()=>{
 
 /* ====== درج الفلوس ====== */
 function schedulePrint(){
-  let done=false,go=()=>{if(done)return;done=true;try{window.print()}catch{toast("الطباعة غير متاحة هنا")}};
+  let done=false,go=()=>{
+    if(done)return;done=true;
+    $("printArea").style.display="block";
+    window.addEventListener("afterprint",()=>{$("printArea").style.removeProperty("display")},{once:true});
+    try{window.print()}catch{toast("الطباعة غير متاحة هنا")}
+  };
   requestAnimationFrame(()=>setTimeout(go,0));setTimeout(go,120);
 }
 function printSlip(title,o){
