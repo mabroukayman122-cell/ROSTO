@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="ar" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#101114"><title>ROSTO FIRE | POS</title>
+<html lang="ar" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#101114"><link rel="manifest" href="./manifest.webmanifest"><title>ROSTO FIRE | POS</title>
 <style>
 :root{--bg:#0a0c0f;--panel:#13161b;--panel2:#1b1f26;--line:#2a3039;--red:#e11d2e;--gold:#f5c542;--muted:#9aa3af;--green:#22c07a;--blue:#38bdf8}
 *{box-sizing:border-box}
@@ -189,6 +189,7 @@ body>*:not(#printArea){display:none!important}
 <header class="top">
   <div class="brand"><b>ROSTO FIRE</b><small>روستو منور بأهله · نظام إدارة المطعم</small></div>
   <div class="topright">
+    <button class="secondary" id="pwaInstallBtn" type="button" hidden>تثبيت التطبيق</button>
     <span class="pill" id="persistPill">🛡️ التخزين: جاري التفعيل...</span>
     <span class="pill" id="cloudTopStatus">☁️ المزامنة غير مفعّلة</span>
     <span class="pill" id="shiftStatus">الشفت: مفتوح</span>
@@ -3093,6 +3094,7 @@ function kickDrawer(why,o){
   if(m==="driver"){
     if(why==="collect"&&o)printSlip("تحصيل دليفري",o);
     else if(why==="test")printSlip("تجربة فتح الدرج",null);
+    else if(why==="sale"&&o&&S.printReceipt===false&&S.printKitchen===false)printSlip("بيع - فتح درج النقد",o);
     return;
   }
   DQ=DQ.then(rawKick).then(ok=>{if(why==="test")toast(ok?"✅ اتبعت أمر فتح الدرج":"⚠️ الدرج ما اتفتحش، راجع الربط")}).catch(()=>{});
@@ -3120,4 +3122,28 @@ $("pairDrawerBtn").onclick=async()=>{
 boot();
 syncPosZones();
 renderCats();renderItems();renderCart();renderTracker();
+</script>
+<script>
+let pwaInstallPrompt=null;
+const pwaInstallButton=document.getElementById("pwaInstallBtn");
+window.addEventListener("beforeinstallprompt",event=>{
+  event.preventDefault();
+  pwaInstallPrompt=event;
+  pwaInstallButton.hidden=false;
+});
+pwaInstallButton.addEventListener("click",async()=>{
+  if(!pwaInstallPrompt)return;
+  pwaInstallPrompt.prompt();
+  const choice=await pwaInstallPrompt.userChoice;
+  pwaInstallPrompt=null;
+  pwaInstallButton.hidden=true;
+  if(choice.outcome==="accepted")toast("✅ تم تثبيت التطبيق");
+});
+window.addEventListener("appinstalled",()=>{
+  pwaInstallPrompt=null;
+  pwaInstallButton.hidden=true;
+});
+if("serviceWorker" in navigator&&location.protocol!=="file:"){
+  navigator.serviceWorker.register("./sw.js").catch(error=>console.error("تعذر تسجيل خدمة العمل دون اتصال:",error));
+}
 </script></body></html>
