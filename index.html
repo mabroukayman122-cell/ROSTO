@@ -476,6 +476,18 @@ body>*:not(#printArea){display:none!important}
         <button class="secondary" id="testPrintBtn">🖨 طباعة تجريبية (معاينة)</button>
       </div>
       <div class="toolbar" style="border-top:1px solid var(--line);padding-top:12px;margin-top:12px">
+        <b>🖨️ الطباعة المباشرة:</b>
+        <select id="printerMode" title="طريقة الاتصال بالطابعة الحرارية">
+          <option value="browser">المتصفح (افتراضي)</option>
+          <option value="serial">طابعة حرارية على COM / سيريال</option>
+          <option value="usb">طابعة حرارية USB مباشر</option>
+        </select>
+        <select id="printerBaud" title="سرعة COM"><option>9600</option><option>19200</option><option>38400</option><option>115200</option></select>
+        <button class="secondary" id="pairPrinterBtn">🔌 اكتشاف وربط الطابعة</button>
+        <span class="pill" id="printerStatus">الطابعة: لم يتم الفحص</span>
+        <button class="secondary" id="directTestPrintBtn">🧾 اختبار الطابعة الحرارية</button>
+      </div>
+      <div class="toolbar" style="border-top:1px solid var(--line);padding-top:12px;margin-top:12px">
         <button class="secondary" id="pickFolderBtn">📁 اختيار فولدر الحفظ (Rosto)</button>
         <button class="secondary" id="saveFolderNowBtn">💾 حفظ الشفت في الفولدر الآن</button>
         <span class="pill" id="folderPill">📁 الحفظ في فولدر: غير محدد</span>
@@ -845,7 +857,7 @@ async function cloudSaveLocalPayload(payload){
   MENU=next.menu;CATEGORIES=next.categories;ZONES=next.zones;DRIVERS=next.drivers;S=next.settings;state=next.state;NEXTNO=nextNo;
   normalizeEmployeeState();normalizeCashierSettings();shiftUnlocked=false;
   syncDriversSelect();syncPosZones();renderCats();renderItems();renderCart();renderTracker();renderShifts();renderReports();renderCustomers();
-  renderMenuMgr();renderZonesMgr();renderDriversMgr();renderEmployees();renderInventory();initDrawerUI();renderCashierSelect();
+  renderMenuMgr();renderZonesMgr();renderDriversMgr();renderEmployees();renderInventory();initDrawerUI();initPrinterUI();renderCashierSelect();
   $("optReceipt").checked=S.printReceipt!==false;$("optKitchen").checked=S.printKitchen!==false;
 }
 async function cloudSaveBase(payload,version){CLOUD.base=cloudClone(payload);CLOUD.version=version;await dbPut("cloudBase",CLOUD.base)}
@@ -2654,7 +2666,7 @@ $("importDataInp").onchange=async e=>{
     MENU=nextMenu;CATEGORIES=nextCategories;ZONES=nextZones;DRIVERS=nextDrivers;S=nextSettings;state=nextState;NEXTNO=nextNo;
     syncDriversSelect();syncPosZones();renderCats();renderItems();renderCart();renderTracker();
     renderMenuMgr();renderZonesMgr();renderDriversMgr();renderShifts();renderReports();renderCustomers();renderInventory();
-    initDrawerUI();renderCashierSelect();$("optReceipt").checked=S.printReceipt!==false;$("optKitchen").checked=S.printKitchen!==false;
+    initDrawerUI();initPrinterUI();renderCashierSelect();$("optReceipt").checked=S.printReceipt!==false;$("optKitchen").checked=S.printKitchen!==false;
     cloudScheduleSync();
     toast("تم دمج النسخة الاحتياطية دون حذف البيانات الحالية ✅");
   }catch{toast("فشل دمج النسخة؛ لم تتغير البيانات الحالية")}
@@ -2864,7 +2876,7 @@ async function boot(){
   syncNo();
   normalizeCashierSettings();
   await saveSet();
-  initDrawerUI();
+  initDrawerUI();initPrinterUI();
   renderCashierSelect();
   if("shiftPass" in S){delete S.shiftPass;saveSet()}
   updateFolderPill();
@@ -3080,10 +3092,69 @@ $("saveFolderNowBtn").onclick=async()=>{
 };
 
 /* ====== درج الفلوس ====== */
+const ESC_INIT=new Uint8Array([0x1B,0x40]);
+const ESC_CENTER=new Uint8Array([0x1B,0x61,0x01]);
+const ESC_LEFT=new Uint8Array([0x1B,0x61,0x00]);
+const ESC_CUT=new Uint8Array([0x1D,0x56,0x42,0x00]);
+function escposBytes(text){
+  const normalized=(text||"ROSTO FIRE").replace(/\r/g,"").replace(/[^\S\n]+/g," ").trim();
+  const encoder=new TextEncoder();
+  const utf8=encoder.encode(normalized);
+  const data=new Uint8Array(ESC_INIT.length+ESC_CENTER.length+utf8.length+ESC_LEFT.length+ESC_CUT.length);
+  let p=0;
+  [ESC_INIT,ESC_CENTER,utf8,ESC_LEFT,ESC_CUT].forEach(chunk=>{data.set(chunk,p);p+=chunk.length});
+  return data;
+}
+async function printDirect(text){
+  let mode=S.printerMode;
+  try{
+    if(mode==="serial"){
+      if(!navigator.serial)throw new Error("المتصفح ده مش بيدعم COM؛ استخدم Chrome أو Edge");
+      let ports=await navigator.serial.getPorts();
+      if(!ports.length)throw new Error("الطابعة الحرارية مش مربوطة");
+      let port=ports[0];
+      await port.open({baudRate:+S.printerBaud||9600});
+      try{
+        let writer=port.writable.getWriter();
+        await writer.write(escposBytes(text));
+        writer.releaseLock();
+      }finally{try{await port.close()}catch{}}
+      toast("✅ تمت إرسال الطباعة للطابعة الحرارية");
+      return true;
+    }
+    if(mode==="usb"){
+      if(!navigator.usb)throw new Error("المتصفح ده مش بيدعم USB المباشر");
+      let devices=await navigator.usb.getDevices();
+      if(!devices.length)throw new Error("الطابعة الحرارية USB مش مربوطة");
+      let device=devices[0];
+      await device.open();
+      try{
+        if(!device.configuration)await device.selectConfiguration(1);
+        for(let iface of device.configuration.interfaces){
+          let alt=iface.alternates.find(a=>a.endpoints.some(e=>e.direction==="out"));
+          if(!alt)continue;
+          let endpoint=alt.endpoints.find(e=>e.direction==="out");
+          if(!iface.claimed)await device.claimInterface(iface.interfaceNumber);
+          await device.transferOut(endpoint.endpointNumber,escposBytes(text));
+          try{await device.releaseInterface(iface.interfaceNumber)}catch{}
+          toast("✅ تمت إرسال الطباعة للطابعة الحرارية");
+          return true;
+        }
+        throw new Error("ما اتلقاش منفذ إرسال في جهاز USB");
+      }finally{try{await device.close()}catch{}}
+    }
+  }catch(error){toast("⚠️ فشل الطباعة المباشرة: "+((error&&(error.name||error.message))||"خطأ"))}
+  return false;
+}
 function schedulePrint(){
   let done=false,go=()=>{
     if(done)return;done=true;
     let area=$("printArea"),restore=()=>area.style.removeProperty("display");
+    if((S.printerMode==="serial"||S.printerMode==="usb")&&printDirect){
+      area.style.display="block";
+      printDirect(area.innerText||area.textContent||"ROSTO FIRE").finally(restore);
+      return;
+    }
     area.style.display="block";
     window.addEventListener("afterprint",restore,{once:true});
     try{
@@ -3163,6 +3234,54 @@ $("pairDrawerBtn").onclick=async()=>{
     else toast("الوضع ده مش محتاج ربط")
   }catch(e){if(!e||e.name!=="NotFoundError")toast("⚠️ "+((e&&(e.name||e.message))||"خطأ"))}
 };
+
+async function detectPrinterStatus(){
+  let mode=S.printerMode||"browser";
+  if(mode==="browser"){$("printerStatus").textContent="الطابعة: وضع المتصفح";return}
+  if(mode==="serial"){
+    if(!navigator.serial){$("printerStatus").textContent="الطابعة: Chrome/Edge مطلوب";return}
+    let ports=await navigator.serial.getPorts();
+    $("printerStatus").textContent=ports.length?"الطابعة: منفذ COM مربوط":"الطابعة: لم يتم ربط COM";
+  }else if(mode==="usb"){
+    if(!navigator.usb){$("printerStatus").textContent="الطابعة: Chrome/Edge مطلوب";return}
+    let devices=await navigator.usb.getDevices();
+    $("printerStatus").textContent=devices.length?"الطابعة: جهاز USB مربوط":"الطابعة: لم يتم ربط USB";
+  }
+}
+function initPrinterUI(){
+  $("printerMode").value=S.printerMode||"browser";
+  $("printerBaud").value=String(S.printerBaud||9600);
+  detectPrinterStatus();
+}
+$("printerMode").onchange=async()=>{
+  let old=S.printerMode||"browser";
+  S.printerMode=$("printerMode").value;
+  if(!await saveSet()){S.printerMode=old;$("printerMode").value=old}
+  detectPrinterStatus();
+};
+$("printerBaud").onchange=async()=>{
+  let old=S.printerBaud||9600;
+  S.printerBaud=+$("printerBaud").value;
+  if(!await saveSet()){S.printerBaud=old;$("printerBaud").value=String(old)}
+};
+$("pairPrinterBtn").onclick=async()=>{
+  let mode=$("printerMode").value;
+  try{
+    if(mode==="serial"){
+      if(!navigator.serial){toast("المتصفح ده مش بيدعم COM؛ استخدم Chrome أو Edge");return}
+      await navigator.serial.requestPort();toast("✅ تم اكتشاف وربط منفذ الطابعة");
+    }else if(mode==="usb"){
+      if(!navigator.usb){toast("المتصفح ده مش بيدعم USB المباشر؛ استخدم Chrome أو Edge");return}
+      await navigator.usb.requestDevice({filters:[]});toast("✅ تم اكتشاف وربط جهاز الطابعة");
+    }else toast("الوضع الافتراضي يستخدم الطابعة المحددة في نظام Windows");
+  }catch(error){if(!error||error.name!=="NotFoundError")toast("⚠️ "+((error&&(error.name||error.message))||"خطأ"))}
+  detectPrinterStatus();
+};
+$("directTestPrintBtn").onclick=()=>{
+  if((S.printerMode||"browser")==="browser"){showPreview(sampleOrder());return}
+  printDirect("ROSTO FIRE\nاختبار الطباعة الحرارية\nتم الربط بنجاح\nشكراً");
+};
+initPrinterUI();
 
 boot();
 syncPosZones();
