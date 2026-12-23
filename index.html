@@ -690,8 +690,32 @@ let CLOUD=(()=>{
   }catch{return{url:CLOUD_DEFAULT_URL,apiKey:CLOUD_DEFAULT_KEY,session:null,base:null,version:0,ready:false,busy:false,timer:null,pushTimer:null,conflict:false}}
 })();
 function syncNo(){NEXTNO=state.orders.reduce((a,x)=>Math.max(a,x.no||0),0)}
-function dbOpen(){return new Promise((res,rej)=>{if(!window.indexedDB)return rej();let r=indexedDB.open("rosto_pos",1);r.onupgradeneeded=()=>{r.result.createObjectStore("kv");r.result.createObjectStore("orders",{keyPath:"id"})};r.onsuccess=()=>{DBH=r.result;res()};r.onerror=()=>rej(r.error)})}
-function dbReq(store,mode,fn){if(!DBH)return Promise.reject(new Error("no-db"));return new Promise((res,rej)=>{let t=DBH.transaction(store,mode),r=fn(t.objectStore(store));t.oncomplete=()=>res(r&&r.result);t.onerror=t.onabort=()=>rej(t.error)})}
+function dbOpen(){return new Promise((res,rej)=>{
+  if(!window.indexedDB)return rej(new Error("IndexedDB غير متاح"));
+  let r,settled=false;
+  const fail=error=>{if(settled)return;settled=true;rej(error)};
+  try{r=indexedDB.open("rosto_pos",1)}catch(error){fail(error);return}
+  r.onupgradeneeded=()=>{
+    let db=r.result;
+    if(!db.objectStoreNames.contains("kv"))db.createObjectStore("kv");
+    if(!db.objectStoreNames.contains("orders"))db.createObjectStore("orders",{keyPath:"id"});
+  };
+  r.onblocked=()=>fail(new Error("قاعدة البيانات مفتوحة في نافذة أخرى؛ أغلقها ثم أعد التحميل"));
+  r.onerror=()=>fail(r.error||new Error("تعذر فتح قاعدة البيانات"));
+  r.onsuccess=()=>{
+    let db=r.result;
+    if(settled){db.close();return}
+    db.onversionchange=()=>{db.close();if(DBH===db)DBH=null};
+    DBH=db;settled=true;res();
+  };
+})}
+function dbReq(store,mode,fn){if(!DBH)return Promise.reject(new Error("قاعدة البيانات غير متاحة"));return new Promise((res,rej)=>{
+  let t,r;
+  try{t=DBH.transaction(store,mode);r=fn(t.objectStore(store))}
+  catch(error){rej(error);return}
+  t.oncomplete=()=>res(r&&r.result);
+  t.onerror=t.onabort=()=>rej(t.error||(r&&r.error)||new Error("فشلت معاملة قاعدة البيانات"));
+})}
 function cloudClone(value){return JSON.parse(JSON.stringify(value))}
 function cloudCanonical(value){
   if(Array.isArray(value))return"["+value.map(cloudCanonical).join(",")+"]";
@@ -1105,9 +1129,14 @@ async function enableStorageProtection(manual){
     let ok=await navigator.storage?.persisted?.();
     if(!ok&&navigator.storage?.persist)ok=await navigator.storage.persist();
     let est=null;try{est=await navigator.storage.estimate()}catch{}
-    let used=est?" · "+(est.usage/1048576).toFixed(1)+" MB من "+(est.quota/1073741824).toFixed(0)+" GB":"";
-    $("persistPill").textContent=(ok?"🛡️ التخزين: محمي دائم":"🛡️ التخزين: محفوظ محلياً")+used;
-    if(manual)toast(ok?"تم تفعيل حماية التخزين الدائم بنجاح 🛡️":"البيانات محفوظة محلياً؛ يُنصح بأخذ نسخة احتياطية دورياً");
+    let usage=Number(est?.usage),quota=Number(est?.quota),storageText="";
+    if(Number.isFinite(usage)&&Number.isFinite(quota)&&quota>0){
+      let percent=Math.min(100,usage/quota*100);
+      storageText=" · "+(usage/1048576).toFixed(1)+" MB من "+(quota/1073741824).toFixed(1)+" GB ("+percent.toFixed(0)+"%)";
+      if(percent>=90)storageText+=" · المساحة قاربت الامتلاء";
+    }
+    $("persistPill").textContent=(ok?"🛡️ التخزين: محمي دائم":"🛡️ التخزين: محفوظ محلياً")+storageText;
+    if(manual)toast(storageText.includes("قاربت الامتلاء")?"⚠️ مساحة التخزين قاربت الامتلاء؛ صدّر نسخة احتياطية":ok?"تم تفعيل حماية التخزين الدائم بنجاح 🛡️":"البيانات محفوظة محلياً؛ يُنصح بأخذ نسخة احتياطية دورياً");
   }catch{$("persistPill").textContent="🛡️ التخزين: محفوظ محلياً"}
 }
 
@@ -2805,10 +2834,13 @@ async function boot(){
     if(sv){
       let ords=await dbReq("orders","readonly",s=>s.getAll());
       state=Object.assign({shift:null,shifts:[],customers:[],employees:[],employeeShifts:[],advances:[],deductions:[],payrollPayments:[],expenses:[],inventory:[],inventoryMovements:[],paydayWeekday:6},sv,{orders:ords.sort((a,b)=>a.no-b.no)});
-    }else{persistState();state.orders.forEach(dbSaveOrder)}
+    }else{
+      let saved=await Promise.all([persistState(),...state.orders.map(dbSaveOrder)]);
+      if(saved.some(ok=>!ok))throw new Error("تعذر تهيئة بيانات قاعدة البيانات");
+    }
     syncNo();
   }catch(e){
-    DBH=null;DBERR=(e&&(e.name||e.message))||"unsupported";
+    DBH=null;DBERR=(e&&(e.message||e.name))||"unsupported";
     try{
       let f=k=>{let v=localStorage.getItem("rf_fb_"+k);return v?JSON.parse(v):null};
       let m=f("menu"),ca=f("categories"),z=f("zones"),d=f("drivers"),st=f("settings"),sv=f("state"),ords=f("orders");
@@ -3051,9 +3083,13 @@ $("saveFolderNowBtn").onclick=async()=>{
 function schedulePrint(){
   let done=false,go=()=>{
     if(done)return;done=true;
-    $("printArea").style.display="block";
-    window.addEventListener("afterprint",()=>{$("printArea").style.removeProperty("display")},{once:true});
-    try{window.print()}catch{toast("الطباعة غير متاحة هنا")}
+    let area=$("printArea"),restore=()=>area.style.removeProperty("display");
+    area.style.display="block";
+    window.addEventListener("afterprint",restore,{once:true});
+    try{
+      if(typeof window.print!=="function")throw new Error("print-unavailable");
+      window.print();
+    }catch{restore();toast("⚠️ تعذرت الطباعة؛ تحقق من إعدادات الطابعة والمتصفح")}
   };
   requestAnimationFrame(()=>setTimeout(go,0));setTimeout(go,120);
 }
