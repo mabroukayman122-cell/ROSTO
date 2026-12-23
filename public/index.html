@@ -1431,9 +1431,6 @@ async function finishSale(){
     renderTracker();renderShifts();
     if(S.drwSale!==false)kickDrawer("sale",o);
     printOrder(o);
-    toast(o.status==="prep"
-      ?"🖨 تم تسجيل الأوردر #"+o.no+" ونزل في تحت التجهيز!"
-      :"🖨 تم تسجيل طلب التيك أواي #"+o.no+"");
   }finally{
     btn.disabled=!cart.length;
   }
