@@ -624,18 +624,16 @@ const $=id=>document.getElementById(id),
 
 let MENU=(()=>{
   try{
-    let s=localStorage.getItem("rf_demo_menu_v4");
+    let s=localStorage.getItem("rf_demo_menu_v5");
     if(s)return JSON.parse(s);
-    localStorage.setItem("rf_demo_menu_v4",JSON.stringify(DEFAULT_MENU));
+    localStorage.setItem("rf_demo_menu_v5",JSON.stringify(DEFAULT_MENU));
+    localStorage.removeItem("rf_demo_menu_v4");
+    localStorage.removeItem("rf_fb_menu");
+    localStorage.removeItem("rf_fb_categories");
     return JSON.parse(JSON.stringify(DEFAULT_MENU));
   }catch{return JSON.parse(JSON.stringify(DEFAULT_MENU))}
 })();
-let CATEGORIES=(()=>{
-  try{
-    let saved=localStorage.getItem("rf_fb_categories");
-    return [...new Set([...(saved?JSON.parse(saved):[]),...MENU.map(x=>x.c)].filter(x=>typeof x==="string"&&x.trim()))];
-  }catch{return [...new Set(MENU.map(x=>x.c))]}
-})();
+let CATEGORIES=[...new Set(MENU.map(x=>x.c))];
 
 let ZONES=(()=>{
   try{
@@ -2792,8 +2790,17 @@ async function boot(){
     let g=k=>dbReq("kv","readonly",s=>s.get(k));
     let m=await g("menu"),ca=await g("categories"),z=await g("zones"),d=await g("drivers"),st=await g("settings"),sv=await g("state");
     CLOUD.base=await g("cloudBase")||null;
-    if(m)MENU=m;else dbPut("menu",MENU);
-    if(ca)CATEGORIES=[...new Set([...ca,...MENU.map(x=>x.c)])];else dbPut("categories",CATEGORIES);
+    if(!localStorage.getItem("rf_menu_image_v1")){
+      MENU=JSON.parse(JSON.stringify(DEFAULT_MENU));
+      CATEGORIES=[...new Set(MENU.map(x=>x.c))];
+      localStorage.setItem("rf_demo_menu_v5",JSON.stringify(MENU));
+      localStorage.setItem("rf_menu_image_v1","1");
+      dbPut("menu",MENU);
+      dbPut("categories",CATEGORIES);
+    }else{
+      if(m)MENU=m;else dbPut("menu",MENU);
+      if(ca)CATEGORIES=[...new Set([...ca,...MENU.map(x=>x.c)])];else dbPut("categories",CATEGORIES);
+    }
     if(z)ZONES=z;else dbPut("zones",ZONES);
     if(d)DRIVERS=d;else dbPut("drivers",DRIVERS);
     if(st)S=Object.assign(S,st);else dbPut("settings",S);
@@ -2809,8 +2816,15 @@ async function boot(){
       let f=k=>{let v=localStorage.getItem("rf_fb_"+k);return v?JSON.parse(v):null};
       let m=f("menu"),ca=f("categories"),z=f("zones"),d=f("drivers"),st=f("settings"),sv=f("state"),ords=f("orders");
       CLOUD.base=f("cloudBase");
-      if(m)MENU=m;if(z)ZONES=z;if(d)DRIVERS=d;if(st)S=Object.assign(S,st);
-      if(ca)CATEGORIES=[...new Set([...ca,...MENU.map(x=>x.c)])];
+      if(!localStorage.getItem("rf_menu_image_v1")){
+        MENU=JSON.parse(JSON.stringify(DEFAULT_MENU));
+        CATEGORIES=[...new Set(MENU.map(x=>x.c))];
+        localStorage.setItem("rf_demo_menu_v5",JSON.stringify(MENU));
+        localStorage.setItem("rf_menu_image_v1","1");
+      }else{
+        if(m)MENU=m;if(z)ZONES=z;if(d)DRIVERS=d;if(st)S=Object.assign(S,st);
+        if(ca)CATEGORIES=[...new Set([...ca,...MENU.map(x=>x.c)])];
+      }
       if(sv)state=Object.assign({shift:null,shifts:[],customers:[],employees:[],employeeShifts:[],advances:[],deductions:[],payrollPayments:[],expenses:[],inventory:[],inventoryMovements:[],paydayWeekday:6},sv,{orders:ords||[]});
     }catch{}
     toast("⚠️ قاعدة البيانات مش شغالة هنا ("+DBERR+") · شغّال بتخزين مؤقت محدود");
