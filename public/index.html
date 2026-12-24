@@ -136,7 +136,8 @@ body>*:not(#printArea){display:none!important}
 .weekly-payroll-card b{display:block;font-size:13px;margin-top:5px}
 .weekly-payroll-table{width:100%;min-width:0;border-collapse:collapse;font-size:10px}
 .weekly-payroll-table th,.weekly-payroll-table td{border:1px solid #444;color:#000;padding:5px;text-align:right;font-size:10px}
-.tk{padding:3mm 2mm;page-break-after:always;font-size:13px;line-height:1.55;color:#000}
+.tk{padding:3mm 2mm;break-inside:avoid;page-break-inside:avoid;font-size:13px;line-height:1.55;color:#000}
+#printArea .tk+.tk{break-before:page;page-break-before:always}
 .tk hr{border:0;border-top:1px dashed #000;margin:5px 0}
 .tk table{width:100%;min-width:0;border-collapse:collapse}
 .cashier-receipt{width:72mm;margin:0 auto;padding:2mm 1mm;font-size:12px;line-height:1.4}
@@ -185,7 +186,6 @@ body>*:not(#printArea){display:none!important}
 .receipt-table .receipt-line-total{width:32%;text-align:left;white-space:nowrap}
 .receipt-unit{display:block;color:#444;font-size:10px;font-weight:400}
 </style></head><body>
-
 <header class="top">
   <div class="brand"><b>ROSTO FIRE</b><small>روستو منور بأهله · نظام إدارة المطعم</small></div>
   <div class="topright">
@@ -255,9 +255,10 @@ body>*:not(#printArea){display:none!important}
           <label class="field" id="drvBox">السائق<select id="driver"></select></label>
           <div class="fields">
             <label class="field">ملاحظات<input id="notes" placeholder="بدون بصل..."></label>
-            <label class="field">خصم (ج.م)<input id="discount" type="number" min="0" placeholder="0"></label>
+            <label class="field">خصم اليوم (%)<select id="discount"><option value="0">بدون خصم</option><option value="10">10%</option><option value="20">20%</option><option value="30">30%</option><option value="40">40%</option><option value="50">50%</option><option value="60">60%</option><option value="70">70%</option><option value="80">80%</option><option value="90">90%</option><option value="100">100%</option></select><small class="footnote">يُطبق تلقائيًا على فواتير اليوم</small></label>
           </div>
-          <div class="sum" id="feeRow"><span>رسوم التوصيل</span><b id="feeVal">20 ج.م</b></div>
+          <div class="sum" id="discountRow" style="display:none"><span id="discountLabel">خصم اليوم</span><b id="discountValue">0 ج.م</b></div>
+          <div class="sum" id="feeRow"><label class="field" style="display:flex;align-items:center;gap:8px">رسوم الدليفري (ج.م)<input id="deliveryFee" type="number" min="0" step="1" value="0" style="width:90px"></label><b id="feeVal">0 ج.م</b></div>
           <div class="sum"><span>إجمالي الطلب</span><strong id="total">0 ج.م</strong></div>
           <button class="primary" id="finish" disabled>🖨 تأكيد البيع وطباعة فورية</button>
         </div>
@@ -291,7 +292,7 @@ body>*:not(#printArea){display:none!important}
         <div class="toolbar" style="margin:0">
           <button class="primary" id="addCatMultiBtn">➕ إضافة قسم</button>
           <button class="success" id="addMenuItemBtn">➕ إضافة صنف / عرض</button>
-          <button class="secondary" id="resetMenuBtn">إضافة الأصناف الأصلية الناقصة</button>
+          <button class="secondary" id="resetMenuBtn">إضافة أصناف صورة المنيو الناقصة</button>
         </div>
       </div>
       <nav class="cats" id="mgrCats"></nav>
@@ -312,12 +313,12 @@ body>*:not(#printArea){display:none!important}
   <section class="view" id="view-zonesMgr">
     <div class="panel section">
       <div class="heading">
-        <div><h2>البلاد ومناطق التوصيل الثابتة</h2><p>أضف أي بلد أو قرية أو منطقة وحدد سعر توصيلها الثابت، وأول ما تختارها في الكاشير السعر ينزل على الفاتورة فوراً</p></div>
+        <div><h2>البلاد ومناطق التوصيل</h2><p>أضف البلاد والقرى لاختيار منطقة العميل. رسوم الدليفري موحدة وتُضبط من شاشة الكاشير.</p></div>
         <button class="primary" id="addZoneBtn">➕ إضافة بلد / منطقة جديدة</button>
       </div>
       <div class="tablewrap">
         <table>
-          <thead><tr><th>اسم البلد / المنطقة</th><th>سعر التوصيل الثابت</th><th>إجراءات</th></tr></thead>
+          <thead><tr><th>اسم البلد / المنطقة</th><th>إجراءات</th></tr></thead>
           <tbody id="zonesRows"></tbody>
         </table>
       </div>
@@ -568,67 +569,42 @@ body>*:not(#printArea){display:none!important}
 <div class="modalbg" id="pvBg"><div class="modal" style="width:min(760px,100%)"><h3>معاينة الورق قبل الطباعة</h3><div class="pv" id="pvBody"></div><div class="modalactions"><button class="secondary" id="pvClose">إغلاق</button><button class="primary" id="pvPrint">🖨 طباعة</button></div></div></div>
 
 <script>
+const MENU_VERSION=2;
 const DEFAULT_MENU=[
-  {c:"المشويات",n:"كفتة لحم",p:450},{c:"المشويات",n:"كفتة فراخ",p:300},{c:"المشويات",n:"كباب",p:530},{c:"المشويات",n:"طرب",p:530},{c:"المشويات",n:"شيش طاووق",p:450},{c:"المشويات",n:"كيلو مشكل",p:600},{c:"المشويات",n:"فرخة مشوية",p:320},{c:"المشويات",n:"نصف فرخة",p:150},{c:"المشويات",n:"ربع فرخة ورك",p:90},{c:"المشويات",n:"ربع فرخة صدر",p:100},
-  {c:"سندوتشات فحم",n:"سندوتش كفتة",p:80},{c:"سندوتشات فحم",n:"سندوتش شيش طاووق",p:75},{c:"سندوتشات فحم",n:"سندوتش طرب",p:100},{c:"سندوتشات فحم",n:"سندوتش روزبيف",p:110},{c:"سندوتشات فحم",n:"سندوتش كفتة موزاريلا",p:100},
-  {c:"وجبات شواية",n:"وجبة كفتة",p:130},{c:"وجبات شواية",n:"وجبة شيش",p:110},{c:"وجبات شواية",n:"وجبة روزبيف",p:200},{c:"وجبات شواية",n:"وجبة طرب",p:220},{c:"وجبات شواية",n:"وجبة ميكس جريل",p:250},{c:"وجبات شواية",n:"وجبة وينجز فحم",p:75},{c:"وجبات شواية",n:"وجبة كفتة فراخ",p:100},{c:"وجبات شواية",n:"وجبة طرب وكفتة",p:200},
-  {c:"البيتزا",n:"بيتزا مارجريتا",v:[{s:"صغير",p:100},{s:"كبير",p:115}]},
-  {c:"البيتزا",n:"بيتزا خضار",v:[{s:"صغير",p:100},{s:"كبير",p:115}]},
-  {c:"البيتزا",n:"بيتزا ميكس جبن",v:[{s:"صغير",p:120},{s:"كبير",p:135}]},
-  {c:"البيتزا",n:"بيتزا سجق",v:[{s:"صغير",p:130},{s:"كبير",p:145}]},
-  {c:"البيتزا",n:"بيتزا شيش",v:[{s:"صغير",p:130},{s:"كبير",p:145}]},
-  {c:"البيتزا",n:"بيتزا كفتة",v:[{s:"صغير",p:140},{s:"كبير",p:155}]},
-  {c:"البيتزا",n:"بيتزا بسطرمة",v:[{s:"صغير",p:125},{s:"كبير",p:140}]},
-  {c:"البيتزا",n:"بيتزا كرسبي",v:[{s:"صغير",p:110},{s:"كبير",p:125}]},
-  {c:"البيتزا",n:"بيتزا ميكس لحوم",v:[{s:"صغير",p:150},{s:"كبير",p:165}]},
-  {c:"البيتزا",n:"بيتزا شاورما",v:[{s:"صغير",p:115},{s:"كبير",p:130}]},
-  {c:"البيتزا",n:"بيتزا رانش",v:[{s:"صغير",p:115},{s:"كبير",p:130}]},
-  {c:"البيتزا",n:"بيتزا باربكيو",v:[{s:"صغير",p:115},{s:"كبير",p:130}]},
-  {c:"البيتزا",n:"بيتزا فاهيتا",v:[{s:"صغير",p:125},{s:"كبير",p:125}]},
-  {c:"البيتزا",n:"بيتزا روستو",v:[{s:"صغير",p:120},{s:"كبير",p:170}]},
-  {c:"البيتزا",n:"بيتزا سي فود",v:[{s:"صغير",p:150},{s:"كبير",p:170}]},
-  {c:"البيتزا",n:"بيتزا لحم مفروم",v:[{s:"صغير",p:125},{s:"كبير",p:140}]},
-  {c:"فطير حادق",n:"فطيرة سجق",v:[{s:"صغير",p:125},{s:"كبير",p:145}]},
-  {c:"فطير حادق",n:"فطيرة بسطرمة",v:[{s:"صغير",p:125},{s:"كبير",p:145}]},
-  {c:"فطير حادق",n:"فطيرة مشكل جبن",v:[{s:"صغير",p:125},{s:"كبير",p:145}]},
-  {c:"فطير حادق",n:"فطيرة مشكل لحوم",v:[{s:"صغير",p:135},{s:"كبير",p:155}]},
-  {c:"فطير حادق",n:"فطيرة شاورما فراخ",v:[{s:"صغير",p:125},{s:"كبير",p:145}]},
-  {c:"فطير حادق",n:"فطيرة سي فود",v:[{s:"صغير",p:140},{s:"كبير",p:160}]},
-  {c:"فطير حادق",n:"فطيرة تونة",v:[{s:"صغير",p:125},{s:"كبير",p:145}]},
-  {c:"فطير حلو",n:"فطيرة نوتيلا",p:80},{c:"فطير حلو",n:"فطيرة كاستر",p:40},{c:"فطير حلو",n:"فطيرة عسل وقشطة",p:50},{c:"فطير حلو",n:"فطيرة مكسرات صغير",p:70},{c:"فطير حلو",n:"فطيرة مكسرات كبير",p:90},
-  {c:"حواوشي",n:"حواوشي - يبدأ من",p:80},
-  {c:"وجبات الشاورما العربي",n:"شاورما عربي",p:115},{c:"وجبات الشاورما العربي",n:"شاورما عربي دبل",p:200},{c:"وجبات الشاورما العربي",n:"شاورما عربي تربل",p:300},{c:"وجبات الشاورما العربي",n:"وجبة شاورما عربي روستو (5 ساندوتش قطع)",p:420},{c:"وجبات الشاورما العربي",n:"وجبة شاورما اكسترا",p:120},
-  {c:"الشاورما بالوزن",n:"كيلو شاورما",p:650},{c:"الشاورما بالوزن",n:"نصف كيلو شاورما",p:300},{c:"الشاورما بالوزن",n:"ربع كيلو شاورما",p:140},
-  {c:"الفتة",n:"فتة شاورما",v:[{s:"صغير",p:85},{s:"وسط",p:100},{s:"كبير",p:150}]},
-  {c:"الفتة",n:"فتة كرسبي",v:[{s:"صغير",p:85},{s:"وسط",p:100},{s:"كبير",p:150}]},
-  {c:"الفتة",n:"فتة فاهيتا",v:[{s:"صغير",p:85},{s:"وسط",p:100},{s:"كبير",p:150}]},
-  {c:"الفتة",n:"فتة ميكسكي",v:[{s:"صغير",p:85},{s:"وسط",p:100},{s:"كبير",p:150}]},
-  {c:"الفتة",n:"فتة شيش طاووق",v:[{s:"صغير",p:85},{s:"وسط",p:100},{s:"كبير",p:150}]},
-  {c:"الفتة",n:"فتة كفتة لحم",v:[{s:"صغير",p:110},{s:"وسط",p:140}]},
-  {c:"الفتة",n:"فتة روستو",v:[{s:"صغير",p:100},{s:"وسط",p:115},{s:"كبير",p:170}]},
-  {c:"الغربي - سوري وفرنساوي",n:"بطاطس سوري",v:[{s:"سوري",p:25},{s:"فرنساوي",p:30}]},
-  {c:"الغربي - سوري وفرنساوي",n:"بطاطس سوري موزاريلا",v:[{s:"سوري",p:35},{s:"فرنساوي",p:40}]},
-  {c:"الغربي - سوري وفرنساوي",n:"فاهيتا",v:[{s:"سوري",p:60},{s:"فرنساوي",p:65}]},
-  {c:"الغربي - سوري وفرنساوي",n:"كرسبي",v:[{s:"سوري",p:60},{s:"فرنساوي",p:65}]},
-  {c:"الغربي - سوري وفرنساوي",n:"زنجر",v:[{s:"سوري",p:60},{s:"فرنساوي",p:65}]},
-  {c:"البرجر",n:"برجر سماش",p:60},{c:"البرجر",n:"برجر سماش دبل",p:90},{c:"البرجر",n:"برجر سماش تربل",p:120},{c:"البرجر",n:"برجر كلاسيك",p:80},{c:"البرجر",n:"برجر كلاسيك دبل",p:120},{c:"البرجر",n:"برجر كلاسيك تربل",p:160},
-  {c:"وجبات الغربي",n:"وجبة كرسبي",p:120},{c:"وجبات الغربي",n:"وجبة زنجر",p:120},{c:"وجبات الغربي",n:"وجبة اسكالوب",p:120},{c:"وجبات الغربي",n:"وجبة تشيكن رول",p:120},{c:"وجبات الغربي",n:"وجبة روستو",p:170},
-  {c:"الماريا",n:"ماريا شاورما",p:115},{c:"الماريا",n:"ماريا كرسبي",p:110},{c:"الماريا",n:"ماريا زنجر",p:110},{c:"الماريا",n:"ماريا فاهيتا",p:110},{c:"الماريا",n:"ماريا ميكسكي",p:110},{c:"الماريا",n:"ماريا شيش",p:115},{c:"الماريا",n:"ماريا كفتة لحم",p:115},{c:"الماريا",n:"ماريا روستو",p:140},
-  {c:"الطواجن",n:"أرز معمر باللحمة",p:180},{c:"الطواجن",n:"خضار باللحمة",p:150},{c:"الطواجن",n:"طاجن فتة",p:220},{c:"الطواجن",n:"حمام محشي",p:120},
-  {c:"المقبلات الباردة",n:"طحينة",v:[{s:"صغير",p:10},{s:"كبير",p:20}]},
-  {c:"المقبلات الباردة",n:"تومية",v:[{s:"صغير",p:10},{s:"كبير",p:20}]},
-  {c:"المقبلات الباردة",n:"تومية إسبايسي",v:[{s:"صغير",p:10},{s:"كبير",p:20}]},
-  {c:"المقبلات الباردة",n:"بابا غنوج",v:[{s:"صغير",p:10},{s:"كبير",p:20}]},
-  {c:"المقبلات الباردة",n:"كلوسلو",v:[{s:"صغير",p:15},{s:"كبير",p:25}]},
-  {c:"المقبلات الباردة",n:"مخلل",v:[{s:"صغير",p:10}]},
-  {c:"المقبلات الباردة",n:"باذنجان",v:[{s:"صغير",p:15},{s:"كبير",p:25}]},
-  {c:"المقبلات الساخنة",n:"باكت بطاطس",v:[{s:"صغير",p:15},{s:"كبير",p:25}]},
-  {c:"المقبلات الساخنة",n:"باكت بطاطس شيدر",v:[{s:"صغير",p:40}]},
-  {c:"المقبلات الساخنة",n:"باكت بطاطس مكسيكانو",v:[{s:"صغير",p:60}]},
-  {c:"المقبلات الساخنة",n:"أرز بسمتي",v:[{s:"صغير",p:25},{s:"كبير",p:25}]},
-  {c:"المقبلات الساخنة",n:"أرز شعرية",v:[{s:"صغير",p:15},{s:"كبير",p:25}]},
-  {c:"المقبلات الساخنة",n:"ورق عنب",v:[{s:"صغير",p:60},{s:"كبير",p:90}]},
-  {c:"المقبلات الساخنة",n:"ماشي مشكل",v:[{s:"صغير",p:70},{s:"كبير",p:100}]}
+  {c:"مشويات",n:"فرخة مشوية",p:370},{c:"مشويات",n:"نصف فرخة مشوية",p:160},{c:"مشويات",n:"ربع فرخة صدر",p:115},{c:"مشويات",n:"ربع فرخة ورك",p:95},
+  {c:"مشويات",n:"كفتة",v:[{s:"ربع",p:130},{s:"نصف",p:250},{s:"كيلو",p:570}]},{c:"مشويات",n:"طرب",v:[{s:"ربع",p:180},{s:"نصف",p:310},{s:"كيلو",p:620}]},{c:"مشويات",n:"شيش",v:[{s:"ربع",p:110},{s:"نصف",p:190},{s:"كيلو",p:480}]},
+  {c:"سندوتشات الشاورما",n:"شاورما",v:[{s:"صغير",p:70},{s:"وسط",p:80},{s:"كبير",p:100}]},{c:"سندوتشات الشاورما",n:"شاورما بطاطس",p:95},{c:"سندوتشات الشاورما",n:"شاورما فرنساوي",p:95},{c:"سندوتشات الشاورما",n:"شاورما روستو فاير",p:120},
+  {c:"سندوتشات المشوي",n:"سندوتش كفتة",p:80},{c:"سندوتشات المشوي",n:"سندوتش شيش",p:75},{c:"سندوتشات المشوي",n:"سندوتش طرب",p:100},
+  {c:"وجبات الغربي",n:"وجبة كرسبي",p:130},{c:"وجبات الغربي",n:"وجبة زنجر",p:130},{c:"وجبات الغربي",n:"وجبة روستو فاير",p:200},
+  {c:"حواوشي",n:"حواوشي كلاسيك",p:75},{c:"حواوشي",n:"حواوشي ميكس جبن",p:90},{c:"حواوشي",n:"حواوشي ميكس لحوم",p:140},
+  {c:"البيتزا",n:"مارجريتا",v:[{s:"صغير",p:100},{s:"كبير",p:130}]},{c:"البيتزا",n:"بيبروني",v:[{s:"صغير",p:165},{s:"كبير",p:185}]},
+  {c:"البيتزا",n:"خضار",v:[{s:"صغير",p:100},{s:"كبير",p:130}]},{c:"البيتزا",n:"ميكس جبن",v:[{s:"صغير",p:120},{s:"كبير",p:145}]},
+  {c:"البيتزا",n:"سجق",v:[{s:"صغير",p:125},{s:"كبير",p:145}]},{c:"البيتزا",n:"مفروم",v:[{s:"صغير",p:140},{s:"كبير",p:160}]},
+  {c:"البيتزا",n:"شيش",v:[{s:"صغير",p:130},{s:"كبير",p:150}]},{c:"البيتزا",n:"كرسبي",v:[{s:"صغير",p:115},{s:"كبير",p:140}]},
+  {c:"البيتزا",n:"تشكن رانش",v:[{s:"صغير",p:140},{s:"كبير",p:160}]},{c:"البيتزا",n:"تشكن باربكيو",v:[{s:"صغير",p:130},{s:"كبير",p:150}]},
+  {c:"البيتزا",n:"بسطرمة",v:[{s:"صغير",p:120},{s:"كبير",p:140}]},{c:"البيتزا",n:"زنجر رانش",v:[{s:"صغير",p:140},{s:"كبير",p:160}]},
+  {c:"البيتزا",n:"إضافة وش بيتزا",p:35},
+  {c:"الصواني",n:"صينية 1",p:350},{c:"الصواني",n:"صينية 2",p:450},{c:"الصواني",n:"صينية 3",p:750},{c:"الصواني",n:"صينية 4",p:900},{c:"الصواني",n:"صينية 5",p:1250},
+  {c:"السندوتشات",n:"بطاطس",v:[{s:"سوري",p:25},{s:"فرنساوي",p:35}]},{c:"السندوتشات",n:"بطاطس موزاريلا",v:[{s:"سوري",p:35},{s:"فرنساوي",p:45}]},
+  {c:"السندوتشات",n:"بطاطس شيدر",v:[{s:"سوري",p:40},{s:"فرنساوي",p:50}]},{c:"السندوتشات",n:"فاهيتا",v:[{s:"سوري",p:70},{s:"فرنساوي",p:80}]},
+  {c:"السندوتشات",n:"ميكسكي",v:[{s:"سوري",p:70},{s:"فرنساوي",p:80}]},{c:"السندوتشات",n:"كرسبي",v:[{s:"سوري",p:70},{s:"فرنساوي",p:80}]},{c:"السندوتشات",n:"زنجر",v:[{s:"سوري",p:70},{s:"فرنساوي",p:80}]},
+  {c:"الكريب",n:"كريب شاورما",p:85},{c:"الكريب",n:"كريب كرسبي",p:70},{c:"الكريب",n:"كريب زنجر",p:70},{c:"الكريب",n:"كريب فاهيتا",p:70},
+  {c:"الكريب",n:"كريب ميكس فراخ",p:100},{c:"الكريب",n:"كريب ميكس لحوم",p:120},{c:"الكريب",n:"كريب ميكس جبن",p:75},
+  {c:"الكريب",n:"كريب روستو",p:85},{c:"الكريب",n:"كريب بطاطس",p:55},{c:"الكريب",n:"كريب شاورما بطاطس",p:95},
+  {c:"الفطير",n:"فطيرة مفروم",v:[{s:"وسط",p:120},{s:"كبير",p:150}]},{c:"الفطير",n:"فطيرة كرسبي",v:[{s:"وسط",p:125},{s:"كبير",p:160}]},
+  {c:"الفطير",n:"فطيرة سجق كيري",v:[{s:"وسط",p:130},{s:"كبير",p:140}]},{c:"الفطير",n:"فطيرة بسطرمة",v:[{s:"وسط",p:135},{s:"كبير",p:160}]},
+  {c:"الفطير",n:"فطيرة زنجر",v:[{s:"وسط",p:125},{s:"كبير",p:140}]},{c:"الفطير",n:"فطيرة رانش",v:[{s:"وسط",p:135},{s:"كبير",p:165}]},
+  {c:"الفطير",n:"فطيرة باربكيو",v:[{s:"وسط",p:135},{s:"كبير",p:170}]},{c:"الفطير",n:"فطيرة ميكس جبن",v:[{s:"وسط",p:115},{s:"كبير",p:135}]},
+  {c:"الفطير",n:"فطيرة ميكس لحوم",v:[{s:"وسط",p:150},{s:"كبير",p:190}]},
+  {c:"المكرونات",n:"نجرسكو",p:110},
+  {c:"البرجر",n:"برجر سينجل",p:60},{c:"البرجر",n:"برجر دبل",p:90},{c:"البرجر",n:"برجر تربل",p:120},{c:"البرجر",n:"برجر كلاسيك",p:50},
+  {c:"وجبات الشاورما العربي",n:"شاورما عربي",p:120},{c:"وجبات الشاورما العربي",n:"شاورما عربي دبل",p:210},{c:"وجبات الشاورما العربي",n:"شاورما عربي تربل",p:315},
+  {c:"وجبات الشاورما العربي",n:"شاورما روستو فاير",p:460},{c:"وجبات الشاورما العربي",n:"شاورما اكسترا",p:140},
+  {c:"شاورما بالوزن",n:"كيلو شاورما",p:660},{c:"شاورما بالوزن",n:"نصف كيلو شاورما",p:330},{c:"شاورما بالوزن",n:"ربع كيلو شاورما",p:160},
+  {c:"الفتة",n:"فتة شاورما",v:[{s:"صغير",p:90},{s:"وسط",p:110},{s:"كبير",p:160}]},{c:"الفتة",n:"فتة كرسبي",v:[{s:"صغير",p:90},{s:"وسط",p:110},{s:"كبير",p:150}]},
+  {c:"الفتة",n:"فتة زنجر",v:[{s:"صغير",p:90},{s:"وسط",p:110},{s:"كبير",p:150}]},{c:"الفتة",n:"فتة ميكسكي",v:[{s:"صغير",p:90},{s:"وسط",p:110},{s:"كبير",p:150}]},
+  {c:"الفتة",n:"فتة فاهيتا",v:[{s:"صغير",p:90},{s:"وسط",p:110},{s:"كبير",p:150}]},{c:"الفتة",n:"فتة روستو",v:[{s:"صغير",p:100},{s:"وسط",p:115},{s:"كبير",p:170}]},
+  {c:"الماريا",n:"ماريا شاورما",p:125},{c:"الماريا",n:"ماريا كرسبي",p:120},{c:"الماريا",n:"ماريا زنجر",p:120},{c:"الماريا",n:"ماريا فاهيتا",p:110}
 ];
 
 const $=id=>document.getElementById(id),
@@ -668,8 +644,8 @@ let ZONES=(()=>{
 
 let S=(()=>{
   try{
-    return Object.assign({fee:20,cashiers:["أيمن مبروك"],currentCashier:"أيمن مبروك"},JSON.parse(localStorage.getItem("rf_demo_set")||"{}"));
-  }catch{return{fee:20,cashiers:["أيمن مبروك"],currentCashier:"أيمن مبروك"}}
+    return Object.assign({fee:20,deliveryFee:0,cashiers:["أيمن مبروك"],currentCashier:"أيمن مبروك"},JSON.parse(localStorage.getItem("rf_demo_set")||"{}"));
+  }catch{return{fee:20,deliveryFee:0,cashiers:["أيمن مبروك"],currentCashier:"أيمن مبروك"}}
 })();
 
 let DRIVERS=(()=>{
@@ -682,7 +658,7 @@ let DRIVERS=(()=>{
   }catch{return[{id:"D1",name:"أحمد محمود"},{id:"D2",name:"كريم سيد"},{id:"D3",name:"مصطفى طارق"}]}
 })();
 
-let activeCat="الكل",mgrActiveCat="الكل",cart=[],curFee=null,modalAction=null,modalCancelAction=null,shiftUnlocked=false,autoFilledCustomer=false,selectedCustomerSnapshot=null;
+let activeCat="الكل",mgrActiveCat="الكل",cart=[],modalAction=null,modalCancelAction=null,shiftUnlocked=false,autoFilledCustomer=false,selectedCustomerSnapshot=null;
 
 /* قاعدة البيانات IndexedDB */
 let DBH=null,DBERR="",NEXTNO=0,INSTANCE_LOCK_RELEASE=null;
@@ -699,8 +675,8 @@ const CLOUD_DEFAULT_KEY="sb_publishable_KQpv6V_2XVHOShwddt2wZg_zQvWSbmq";
 let CLOUD=(()=>{
   try{
     let saved=JSON.parse(localStorage.getItem("rf_cloud_config_v1")||"{}");
-    return{url:saved.url||CLOUD_DEFAULT_URL,apiKey:saved.apiKey||CLOUD_DEFAULT_KEY,session:saved.session||null,base:null,version:0,ready:false,busy:false,timer:null,pushTimer:null,conflict:false};
-  }catch{return{url:CLOUD_DEFAULT_URL,apiKey:CLOUD_DEFAULT_KEY,session:null,base:null,version:0,ready:false,busy:false,timer:null,pushTimer:null,conflict:false}}
+    return{url:saved.url||CLOUD_DEFAULT_URL,apiKey:saved.apiKey||CLOUD_DEFAULT_KEY,session:saved.session||null,base:null,version:0,ready:false,busy:false,timer:null,pushTimer:null,conflict:false,error:null};
+  }catch{return{url:CLOUD_DEFAULT_URL,apiKey:CLOUD_DEFAULT_KEY,session:null,base:null,version:0,ready:false,busy:false,timer:null,pushTimer:null,conflict:false,error:null}}
 })();
 function syncNo(){NEXTNO=state.orders.reduce((a,x)=>Math.max(a,x.no||0),0)}
 function dbOpen(){return new Promise((res,rej)=>{
@@ -752,15 +728,19 @@ function cloudEnsureOrderIds(orders){
   });
 }
 function cloudSnapshot(){
-  let payload={menu:cloudClone(MENU),categories:cloudClone(CATEGORIES),zones:cloudClone(ZONES),drivers:cloudClone(DRIVERS),settings:cloudClone(S),state:cloudClone(state)};
+  let payload={menuVersion:MENU_VERSION,menu:cloudClone(MENU),categories:cloudClone(CATEGORIES),zones:cloudClone(ZONES),drivers:cloudClone(DRIVERS),settings:cloudClone(S),state:cloudClone(state)};
   cloudEnsureOrderIds(payload.state.orders);return payload;
 }
 function cloudValidatePayload(payload){
   let stateArrays=["shifts","customers","orders","employees","employeeShifts","advances","deductions","payrollPayments","expenses","inventory","inventoryMovements"];
-  if(!payload||!Array.isArray(payload.menu)||!Array.isArray(payload.categories)||!Array.isArray(payload.zones)||!Array.isArray(payload.drivers)||!payload.settings||typeof payload.settings!=="object"||Array.isArray(payload.settings)||!payload.state||typeof payload.state!=="object")throw new Error("بيانات السحابة غير مكتملة أو غير صالحة");
-  stateArrays.forEach(key=>{if(!Array.isArray(payload.state[key]))payload.state[key]=[]});
+  if(!payload||!Array.isArray(payload.menu)||!Array.isArray(payload.categories)||!Array.isArray(payload.zones)||!Array.isArray(payload.drivers)||!payload.settings||typeof payload.settings!=="object"||Array.isArray(payload.settings)||!payload.state||typeof payload.state!=="object"||Array.isArray(payload.state))throw new Error("بيانات السحابة غير مكتملة أو غير صالحة");
+  stateArrays.forEach(key=>{
+    if(payload.state[key]===undefined)payload.state[key]=[];
+    else if(!Array.isArray(payload.state[key]))throw new Error("حقل غير صالح في بيانات السحابة: "+key);
+  });
   cloudEnsureOrderIds(payload.state.orders);
-  if(!payload.state.shiftCounter||!Number.isFinite(Number(payload.state.shiftCounter)))payload.state.shiftCounter=0;
+  if(payload.state.shiftCounter===undefined||payload.state.shiftCounter===null)payload.state.shiftCounter=0;
+  else if(!Number.isFinite(Number(payload.state.shiftCounter)))throw new Error("عداد الشفت غير صالح في بيانات السحابة");
   return payload;
 }
 function cloudArrayKey(path){
@@ -803,6 +783,7 @@ function cloudStoreConfig(){localStorage.setItem("rf_cloud_config_v1",JSON.strin
 async function cloudResponseError(response){
   let text=await response.text(),message=text;
   try{let body=JSON.parse(text);message=body.msg||body.message||body.error_description||body.error||text}catch{}
+  if(response.status===403)return new Error("Supabase (403): حساب المزامنة غير مصرح له. أضف المستخدم إلى جدول rosto_menu_access في Supabase. "+(message||response.statusText));
   return new Error("Supabase ("+response.status+"): "+(message||response.statusText));
 }
 async function cloudRefreshSession(){
@@ -858,27 +839,20 @@ async function cloudSaveLocalPayload(payload){
     try{keys.forEach((key,i)=>localStorage.setItem(key,JSON.stringify(values[i])))}
     catch(error){keys.forEach((key,i)=>{try{if(previous[i]===null)localStorage.removeItem(key);else localStorage.setItem(key,previous[i])}catch{}});throw error}
   }
-  MENU=next.menu;CATEGORIES=next.categories;ZONES=next.zones;DRIVERS=next.drivers;S=next.settings;state=next.state;NEXTNO=nextNo;
-  normalizeEmployeeState();normalizeCashierSettings();shiftUnlocked=false;
+  MENU=next.menu;CATEGORIES=next.categories;ZONES=next.zones;DRIVERS=next.drivers;S=Object.assign({deliveryFee:0},next.settings);state=next.state;NEXTNO=nextNo;
+  normalizeEmployeeState();normalizeCashierSettings();syncSaleSettingInputs();shiftUnlocked=false;
   syncDriversSelect();syncPosZones();renderCats();renderItems();renderCart();renderTracker();renderShifts();renderReports();renderCustomers();
   renderMenuMgr();renderZonesMgr();renderDriversMgr();renderEmployees();renderInventory();initDrawerUI();initPrinterUI();renderCashierSelect();
   $("optReceipt").checked=S.printReceipt!==false;$("optKitchen").checked=S.printKitchen!==false;
 }
 async function cloudSaveBase(payload,version){
   CLOUD.base=cloudClone(payload);CLOUD.version=Number(version)||0;
-  if(DBH){
-    await dbReq("kv","readwrite",s=>{
-      s.put(CLOUD.base,"cloudBase");
-      s.put(CLOUD.version,"cloudVersion");
-    });
-  }else{
-    localStorage.setItem("rf_fb_cloudBase",JSON.stringify(CLOUD.base));
-    localStorage.setItem("rf_fb_cloudVersion",String(CLOUD.version));
-  }
+  if(DBH)await dbReq("kv","readwrite",s=>{s.put(CLOUD.base,"cloudBase");s.put(CLOUD.version,"cloudVersion")});
+  else{localStorage.setItem("rf_fb_cloudBase",JSON.stringify(CLOUD.base));localStorage.setItem("rf_fb_cloudVersion",String(CLOUD.version))}
 }
 async function cloudSyncCycle(){
   if(!CLOUD.session||!CLOUD.url||!CLOUD.apiKey||CLOUD.busy)return;
-  CLOUD.busy=true;
+  CLOUD.busy=true;CLOUD.error=null;
   try{
     for(let attempt=0;attempt<3;attempt++){
       let row=await cloudReadRow(CLOUD.version>0);
@@ -891,7 +865,7 @@ async function cloudSyncCycle(){
         }catch(error){if(!String(error.message).includes("(409)"))throw error;continue}
       }
       if(!row.payload){
-        if(row.version!==CLOUD.version){row=await cloudReadRow(false);if(!row)continue}
+        if(row.version!==CLOUD.version||!CLOUD.base){row=await cloudReadRow(false);if(!row)continue}
         else{
           let current=cloudSnapshot();
           if(cloudSame(current,CLOUD.base)){CLOUD.ready=true;cloudSetStatus("☁️ متصل · مزامنة شغالة",true);return}
@@ -899,10 +873,13 @@ async function cloudSyncCycle(){
         }
       }
       let local=cloudSnapshot();
-      if(CLOUD.version!==row.version){
+      if(CLOUD.version!==row.version||!CLOUD.base){
         if($("modal")?.classList.contains("show"))return;
         CLOUD.conflict=false;
         let merged=CLOUD.base?cloudMerge(CLOUD.base,local,row.payload,""):cloudClone(row.payload);
+        if(local.menuVersion>(Number(row.payload.menuVersion)||1)){
+          merged.menu=local.menu;merged.categories=local.categories;merged.menuVersion=local.menuVersion;
+        }
         if(!cloudSame(merged,local))await cloudSaveLocalPayload(merged);
         await cloudSaveBase(row.payload,row.version);
       }
@@ -926,7 +903,7 @@ async function cloudSyncCycle(){
       return;
     }
     throw new Error("فيه تعديلات متزامنة من جهاز آخر؛ لم يتم اعتماد آخر حفظ. أعد المحاولة بعد لحظات");
-  }catch(error){CLOUD.ready=false;cloudSetStatus("⚠️ تعذرت المزامنة: "+(error.message||"خطأ"),false)}
+  }catch(error){CLOUD.ready=false;CLOUD.error=error.message||"خطأ غير معروف";cloudSetStatus("⚠️ تعذرت المزامنة: "+CLOUD.error,false)}
   finally{CLOUD.busy=false}
 }
 function cloudScheduleSync(){
@@ -959,10 +936,10 @@ async function cloudConnect(urlText,key,email,password){
   CLOUD.url=nextUrl;CLOUD.apiKey=apiKey;
   CLOUD.session={...session,user_id:session.user?.id,expires_at:session.expires_at||Math.floor(Date.now()/1000)+(session.expires_in||3600)};
   if(!CLOUD.session.user_id)throw new Error("لم يُرجع تسجيل الدخول هوية المستخدم");
-  if(changed){CLOUD.base=null;CLOUD.version=0;await cloudSaveBase(null,0)}
+  if(changed){CLOUD.base=null;CLOUD.version=0;await dbPut("cloudBase",null);await dbPut("cloudVersion",0)}
   cloudStoreConfig();CLOUD.ready=false;cloudSetStatus("☁️ جاري الاتصال...",false);
   await cloudSyncCycle();
-  if(!CLOUD.ready)throw new Error("تم تسجيل الدخول لكن تعذرت مزامنة البيانات. راجع إعداد الجدول والصلاحيات");
+  if(!CLOUD.ready)throw new Error(CLOUD.error||"تم تسجيل الدخول لكن تعذرت مزامنة البيانات. راجع إعداد الجدول والصلاحيات");
   cloudStartPolling();
 }
 async function cloudSendPasswordRecovery(){
@@ -976,7 +953,7 @@ async function cloudSendPasswordRecovery(){
     if(!response.ok)throw await cloudResponseError(response);
     if(CLOUD.url!==config.url||CLOUD.apiKey!==config.apiKey){
       clearInterval(CLOUD.timer);CLOUD.ready=false;CLOUD.session=null;CLOUD.base=null;CLOUD.version=0;
-      CLOUD.url=config.url;CLOUD.apiKey=config.apiKey;await cloudSaveBase(null,0);
+      CLOUD.url=config.url;CLOUD.apiKey=config.apiKey;await dbPut("cloudBase",null);await dbPut("cloudVersion",0);
       cloudSetStatus("☁️ غير متصل · البيانات محلية",false);
     }
     cloudStoreConfig();
@@ -1033,7 +1010,7 @@ function cloudHandleAuthPasswordCallback(){
       CLOUD.session={access_token:accessToken,refresh_token:refreshToken,user_id:user.id,expires_at:Math.floor(Date.now()/1000)+(Number(params.get("expires_in"))||3600)};
       cloudStoreConfig();clearAuthCallback();cloudSetStatus("☁️ جاري الاتصال...",false);
       await cloudSyncCycle();
-      if(!CLOUD.ready)throw new Error("تم تعيين كلمة المرور لكن تعذرت المزامنة؛ راجع إعداد قاعدة البيانات");
+      if(!CLOUD.ready)throw new Error(CLOUD.error||"تم تعيين كلمة المرور لكن تعذرت المزامنة؛ راجع إعداد قاعدة البيانات");
       cloudStartPolling();toast(flowType==="recovery"?"✅ تم تحديث كلمة المرور والاتصال بالسحابة":"✅ تم تفعيل حساب المطعم والمزامنة");
     }catch(error){
       cloudSetStatus("⚠️ "+(error.message||"تعذر تفعيل الحساب"),false);
@@ -1064,7 +1041,7 @@ function openCloudSettings(){
 }
 async function cloudDisconnect(){
   clearInterval(CLOUD.timer);clearTimeout(CLOUD.pushTimer);CLOUD.ready=false;CLOUD.session=null;CLOUD.base=null;CLOUD.version=0;
-  cloudStoreConfig();await cloudSaveBase(null,0);cloudSetStatus("☁️ غير متصل · البيانات محلية",false);toast("تم فصل المزامنة من هذا الجهاز");
+  cloudStoreConfig();await dbPut("cloudBase",null);await dbPut("cloudVersion",0);cloudSetStatus("☁️ غير متصل · البيانات محلية",false);toast("تم فصل المزامنة من هذا الجهاز");
 }
 async function dbPut(k,v){
   if(!DBH){try{localStorage.setItem("rf_fb_"+k,JSON.stringify(v));if(["menu","categories","zones","drivers","settings","state"].includes(k))cloudScheduleSync();return true}catch{toast("⚠️ مساحة الحفظ ممتلئة");return false}}
@@ -1306,23 +1283,48 @@ function addItem(item,variant){
   if(found)found.qty++;else cart.push({key,name:n,price:p,qty:1,c:item.c});
   renderCart();
 }
+function localDateKey(date=new Date()){
+  return[date.getFullYear(),String(date.getMonth()+1).padStart(2,"0"),String(date.getDate()).padStart(2,"0")].join("-");
+}
+function normalizeDailyDiscount(){
+  let today=localDateKey(),percent=Number(S.dailyDiscountPercent);
+  if(S.dailyDiscountDate!==today||!Number.isInteger(percent)||percent<0||percent>100||percent%10!==0){
+    S.dailyDiscountDate=today;S.dailyDiscountPercent=0;
+  }else S.dailyDiscountPercent=percent;
+}
+function syncSaleSettingInputs(){
+  normalizeDailyDiscount();
+  $("discount").value=String(S.dailyDiscountPercent);
+  $("deliveryFee").value=String(Math.max(0,Number(S.deliveryFee)||0));
+}
+function scheduleDailyDiscountReset(){
+  let now=new Date(),tomorrow=new Date(now.getFullYear(),now.getMonth(),now.getDate()+1);
+  setTimeout(async()=>{
+    if(S.dailyDiscountDate!==localDateKey()){
+      S.dailyDiscountDate=localDateKey();S.dailyDiscountPercent=0;
+      $("discount").value="0";
+      await saveSet();
+      renderCart();
+    }
+    scheduleDailyDiscountReset();
+  },Math.max(1000,tomorrow.getTime()-Date.now()+50));
+}
 function calcTotal(){
   let sub=cart.reduce((a,x)=>a+x.price*x.qty,0);
   let isDel=$("type").value==="دليفري";
-  let fee=isDel?(curFee!==null?curFee:(+S.fee||0)):0;
-  let disc=Math.min(Math.max(+$("discount").value||0,0),sub);
-  return{sub,fee,isDel,disc,total:sub+fee-disc};
+  let fee=isDel?Math.max(0,Number($("deliveryFee").value)||0):0;
+  let discountPercent=Number($("discount").value)||0;
+  let disc=Math.min(Math.round(sub*discountPercent/100),sub);
+  return{sub,fee,isDel,discountPercent,disc,total:sub+fee-disc};
 }
 function selectCountryIndex(idx){
   let sel=$("posZone");
   if(idx!==""&&ZONES[+idx]){
     let z=ZONES[+idx];
     sel.value=String(idx);
-    curFee=+z.fee;
-    toast("📍 تم اختيار "+z.name+" ("+money(z.fee)+") وإضافتها للفاتورة");
+    toast("📍 تم اختيار منطقة "+z.name);
   }else{
     sel.value="";
-    curFee=null;
   }
   renderCart();
 }
@@ -1332,7 +1334,7 @@ function renderCountryChips(){
   let curIdx=$("posZone").value;
   box.innerHTML=ZONES.slice(0,10).map((z,i)=>{
     let active=String(i)===String(curIdx);
-    return `<button type="button" data-cchip="${i}" style="font-size:11px;padding:4px 8px;border-radius:7px;border:1px solid ${active?"var(--gold)":"#3c4450"};background:${active?"#3b3014":"#191d24"};color:${active?"#ffe594":"#d8dee6"}">${esc(z.name)} · <b>${money(z.fee)}</b></button>`;
+    return `<button type="button" data-cchip="${i}" style="font-size:11px;padding:4px 8px;border-radius:7px;border:1px solid ${active?"var(--gold)":"#3c4450"};background:${active?"#3b3014":"#191d24"};color:${active?"#ffe594":"#d8dee6"}">${esc(z.name)}</button>`;
   }).join("");
 }
 function renderCart(){
@@ -1344,13 +1346,16 @@ function renderCart(){
   $("drvBox").style.display=c.isDel?"":"none";
   $("feeRow").style.display=c.isDel?"":"none";
   $("feeVal").textContent=money(c.fee);
+  $("discountRow").style.display=c.disc>0?"":"none";
+  $("discountLabel").textContent="خصم اليوم ("+c.discountPercent+"%)";
+  $("discountValue").textContent=money(c.disc);
   $("total").textContent=money(c.total);
   $("finish").disabled=!cart.length;
 }
 
 function syncPosZones(){
   let sel=$("posZone"),cur=sel.value;
-  sel.innerHTML='<option value="">— اختر البلد لتحديد السعر —</option>'+ZONES.map((z,i)=>`<option value="${i}">${esc(z.name)} (${money(z.fee)})</option>`).join("");
+  sel.innerHTML='<option value="">— اختر البلد / المنطقة —</option>'+ZONES.map((z,i)=>`<option value="${i}">${esc(z.name)}</option>`).join("");
   if(cur!==""&&ZONES[+cur])sel.value=cur;
   renderCountryChips();
 }
@@ -1388,7 +1393,6 @@ function selectCustomer(phone){
   $("address").value=found.address||"";
   let zIdx=ZONES.findIndex(z=>z.name===found.zoneName);
   $("posZone").value=zIdx>=0?String(zIdx):"";
-  curFee=zIdx>=0?+ZONES[zIdx].fee:null;
   autoFilledCustomer=true;
   selectedCustomerSnapshot={phone:digits,name:found.name||"",address:found.address||"",zoneName:found.zoneName||""};
   renderCountryChips();renderCart();hideCustomerSuggestions();
@@ -1399,7 +1403,7 @@ $("phone").oninput=()=>{
     if($("customer").value===selectedCustomerSnapshot.name)$("customer").value="";
     if($("address").value===selectedCustomerSnapshot.address)$("address").value="";
     let zoneValue=$("posZone").value,currentZone=zoneValue!==""?ZONES[+zoneValue]:null;
-    if(selectedCustomerSnapshot.zoneName&&currentZone&&currentZone.name===selectedCustomerSnapshot.zoneName){$("posZone").value="";curFee=null;renderCart()}
+    if(selectedCustomerSnapshot.zoneName&&currentZone&&currentZone.name===selectedCustomerSnapshot.zoneName){$("posZone").value="";renderCart()}
     selectedCustomerSnapshot=null;
   }
   renderCustomerSuggestions(ph);
@@ -1444,7 +1448,7 @@ async function finishSale(){
       customer:$("customer").value.trim(),phone:cleanPhone,
       zoneName:c.isDel?zoneName:"",
       address:c.isDel?cleanAddr:"",driver:c.isDel?$("driver").value:"",
-      notes:$("notes").value.trim(),items:cart.map(x=>({name:x.name,price:x.price,qty:x.qty,c:x.c})),sub:c.sub,fee:c.fee,disc:c.disc,
+      notes:$("notes").value.trim(),items:cart.map(x=>({name:x.name,price:x.price,qty:x.qty,c:x.c})),sub:c.sub,fee:c.fee,disc:c.disc,discountPercent:c.discountPercent,
       total:c.total,status:oType==="تيك أواي"?"done":"prep"
     };
     let customersBefore=state.customers.map(x=>({...x}));
@@ -1464,7 +1468,7 @@ async function finishSale(){
       return;
     }
     cart=[];autoFilledCustomer=false;selectedCustomerSnapshot=null;
-    $("customer").value="";$("phone").value="";$("address").value="";$("notes").value="";$("discount").value="";$("posZone").value="";curFee=null;
+    $("customer").value="";$("phone").value="";$("address").value="";$("notes").value="";$("posZone").value="";
     renderCart();
     if(o.status==="prep"){
       $("activeOrdersBadge").textContent=String(Number($("activeOrdersBadge").textContent||0)+1);
@@ -1662,7 +1666,7 @@ $("resetMenuBtn").onclick=async()=>{
   if(!missing.length)return toast("كل الأصناف الأصلية موجودة بالفعل");
   MENU.push(...missing);
   if(!await saveMenu()){MENU=previous;renderMenuMgr();return}
-  renderCats();renderItems();renderMenuMgr();toast("تمت إضافة "+missing.length+" أصناف دون حذف أو تعديل الموجود ✅");
+  renderCats();renderItems();renderMenuMgr();toast("تمت إضافة "+missing.length+" أصناف من صورة المنيو دون حذف أو تعديل الموجود ✅");
 };
 $("menuMgrSearch").oninput=renderMenuMgr;
 $("mgrCats").onclick=e=>{
@@ -1689,28 +1693,26 @@ function renderZonesMgr(){
   $("zonesRows").innerHTML=ZONES.length?ZONES.map((z,i)=>`
     <tr>
       <td><b>${esc(z.name)}</b></td>
-      <td><b style="color:var(--gold)">${money(z.fee)}</b></td>
       <td style="white-space:nowrap">
-        <button class="secondary" data-ze="${i}">تعديل السعر / الاسم</button>
+        <button class="secondary" data-ze="${i}">تعديل الاسم</button>
         <button class="danger" data-zd="${i}">حذف</button>
       </td>
-    </tr>`).join(""):'<tr><td colspan="3">لا توجد بلاد مضافة بعد — اضغط "إضافة بلد / منطقة جديدة" لتثبيت أسعار التوصيل</td></tr>';
+    </tr>`).join(""):'<tr><td colspan="2">لا توجد بلاد مضافة بعد — اضغط "إضافة بلد / منطقة جديدة"</td></tr>';
 }
 function zoneModal(idx,onSaved){
-  let isNew=idx==null,z=isNew?{name:"",fee:30}:ZONES[idx];
-  openModal(isNew?"➕ إضافة بلد / منطقة بسعر ثابت":"✏️ تعديل البلد وسعرها الثابت",`
+  let isNew=idx==null,z=isNew?{name:"",fee:0}:ZONES[idx];
+  openModal(isNew?"➕ إضافة بلد / منطقة":"✏️ تعديل اسم المنطقة",`
     <label class="field">اسم البلد / المنطقة<input id="zName" value="${esc(z.name)}" placeholder="مثال: ميت غمر / أجا / السنبلاوين"></label>
-    <label class="field">سعر التوصيل الثابت (ج.م)<input id="zFee" type="number" min="0" value="${z.fee}"></label>
   `,async()=>{
     let previous=ZONES.slice();
-    let name=$("zName").value.trim(),fee=+$("zFee").value||0;
+    let name=$("zName").value.trim();
     if(!name){toast("اكتب اسم البلد");return}
     let targetIdx=idx;
-    if(isNew){ZONES.push({name,fee});targetIdx=ZONES.length-1}
-    else ZONES[idx]={name,fee};
+    if(isNew){ZONES.push({name,fee:0});targetIdx=ZONES.length-1}
+    else ZONES[idx]={...ZONES[idx],name};
     if(!await saveZones()){ZONES=previous;syncPosZones();renderZonesMgr();renderCart();return}
     syncPosZones();renderZonesMgr();renderCart();
-    toast("تم حفظ "+name+" بسعر ثابت "+money(fee)+" ✅");
+    toast("تم حفظ المنطقة "+name+" ✅");
     if(typeof onSaved==="function")onSaved(targetIdx);
   });
   setTimeout(()=>$("zName")?.focus(),50);
@@ -2281,15 +2283,22 @@ function salesPeriodBounds(){
 function renderSalesPeriod(){
   if(!$("salesPeriodRows"))return;
   let{from,to}=salesPeriodBounds();
-  let orders=state.orders.filter(o=>{let d=new Date(o.date);return d>=from&&d<=to});
-  let groups=new Map(),pieces=0,total=0;
+  let orders=state.orders.filter(o=>{
+    let d=new Date(o.date);
+    return d>=from&&d<=to;
+  });
+  let groups=new Map();
+  let pieces=0,total=0;
   orders.forEach(o=>{
     total+=Number(o.total)||0;
     (o.items||[]).forEach(i=>{
-      let qty=Number(i.qty)||0,price=Number(i.price)||0,key=i.name||"صنف غير معروف";
+      let qty=Number(i.qty)||0,piece=Number(i.price)||0;
       pieces+=qty;
+      let key=i.name||"صنف غير معروف";
       let g=groups.get(key)||{name:key,qty:0,total:0,prices:new Map()};
-      g.qty+=qty;g.total+=qty*price;g.prices.set(price,(g.prices.get(price)||0)+qty);groups.set(key,g);
+      g.qty+=qty;g.total+=qty*piece;
+      g.prices.set(piece,(g.prices.get(piece)||0)+qty);
+      groups.set(key,g);
     });
   });
   $("salesPeriodOrders").textContent=String(orders.length);
@@ -2305,15 +2314,19 @@ function openShiftDetails(shiftId){
   let shift=state.shifts.find(s=>s.id===shiftId);
   if(!shift&&state.shift?.id===shiftId)shift=state.shift;
   if(!shift)return;
-  let orders=state.orders.filter(o=>o.shiftId===shiftId),expenses=state.expenses.filter(x=>x.shiftId===shiftId);
-  let total=orders.reduce((sum,o)=>sum+(Number(o.total)||0),0),expenseTotal=expenses.reduce((sum,o)=>sum+(Number(o.amount)||0),0);
-  let pieceCount=orders.reduce((sum,o)=>sum+(o.items||[]).reduce((s,i)=>s+(Number(i.qty)||0),0),0),itemMap=new Map();
+  let orders=state.orders.filter(o=>o.shiftId===shiftId);
+  let expenses=state.expenses.filter(x=>x.shiftId===shiftId);
+  let total=orders.reduce((sum,o)=>sum+(Number(o.total)||0),0);
+  let expenseTotal=expenses.reduce((sum,o)=>sum+(Number(o.amount)||0),0);
+  let pieceCount=orders.reduce((sum,o)=>sum+(o.items||[]).reduce((s,i)=>s+(Number(i.qty)||0),0),0);
+  let itemMap=new Map();
   orders.forEach(o=>(o.items||[]).forEach(i=>{
     let qty=Number(i.qty)||0,price=Number(i.price)||0,key=i.name||"صنف غير معروف";
     let g=itemMap.get(key)||{qty:0,total:0};g.qty+=qty;g.total+=qty*price;itemMap.set(key,g);
   }));
+  let start=fdt(shift.start),end=shift.end?fdt(shift.end):"مفتوح الآن";
   openModal("عرض الشفت "+esc(shift.id),`
-    <p class="footnote">من ${esc(fdt(shift.start))} · إلى ${esc(shift.end?fdt(shift.end):"مفتوح الآن")}</p>
+    <p class="footnote">من ${esc(start)} · إلى ${esc(end)}</p>
     <div class="cardgrid" style="grid-template-columns:repeat(3,minmax(0,1fr));margin-top:0">
       <div class="metric"><span>الفواتير</span><strong>${orders.length}</strong></div>
       <div class="metric"><span>القطع المباعة</span><strong>${pieceCount}</strong></div>
@@ -2368,12 +2381,17 @@ function inventoryItemModal(item=null){
     let unit=item?.unit||"قطعة",qty=Number($("invQty").value)||0,cost=Number($("invCost").value)||0;
     if(qty<0||cost<0)return toast("الكمية والتكلفة يجب أن تكونا غير سالبتين");
     if(isNew){
-      let previous=state.inventory.slice(),next={id:"INV-"+Date.now()+"-"+Math.random().toString(36).slice(2,7),name,unit,qty,cost};
+      let previous=state.inventory.slice();
+      let next={id:"INV-"+Date.now()+"-"+Math.random().toString(36).slice(2,7),name,unit,qty,cost};
       state.inventory.unshift(next);
       if(!await persistState()){state.inventory=previous;renderInventory();return}
-      if(qty>0){state.inventoryMovements.unshift({id:"MOV-"+Date.now()+"-"+Math.random().toString(36).slice(2,7),itemId:next.id,name,unit,qty,cost,type:"رصيد افتتاحي",date:new Date().toISOString(),note:"الرصيد الابتدائي عند إضافة البضاعة",shiftId:state.shift?.id||null});await persistState()}
+      if(qty>0){
+        state.inventoryMovements.unshift({id:"MOV-"+Date.now()+"-"+Math.random().toString(36).slice(2,7),itemId:next.id,name,unit,qty,cost,type:"رصيد افتتاحي",date:new Date().toISOString(),note:"الرصيد الابتدائي عند إضافة البضاعة",shiftId:state.shift?.id||null});
+        await persistState();
+      }
     }else{
-      let previous={name:item.name,unit:item.unit,qty:item.qty,cost:item.cost};Object.assign(item,{name,unit,qty,cost});
+      let previous={name:item.name,unit:item.unit,qty:item.qty,cost:item.cost};
+      Object.assign(item,{name,unit,qty,cost});
       if(!await persistState()){Object.assign(item,previous);renderInventory();return}
     }
     renderInventory();toast("تم حفظ بيانات المخزن ✅");
@@ -2393,8 +2411,10 @@ function inventoryMovementModal(item,type){
     if(qty<=0)return toast("الكمية يجب أن تكون أكبر من صفر");
     if(!purchase&&qty>(Number(item.qty)||0))return toast("الكمية المطلوبة أكبر من الرصيد المتاح");
     let previousQty=Number(item.qty)||0,costBefore=Number(item.cost)||0;
-    item.qty=purchase?previousQty+qty:previousQty-qty;if(purchase)item.cost=cost;
-    let movement={id:"MOV-"+Date.now()+"-"+Math.random().toString(36).slice(2,7),itemId:item.id,name:item.name,unit:item.unit,qty,cost,type:purchase?"شراء":"صرف",date:new Date().toISOString(),note:$("invMoveNote").value.trim(),shiftId:state.shift?.id||null};
+    item.qty=purchase?previousQty+qty:previousQty-qty;
+    if(purchase)item.cost=cost;
+    let movement={id:"MOV-"+Date.now()+"-"+Math.random().toString(36).slice(2,7),itemId:item.id,name:item.name,unit:item.unit,qty,cost,purchase,type,date:new Date().toISOString(),note:$("invMoveNote").value.trim(),shiftId:state.shift?.id||null};
+    movement.type=purchase?"شراء":"صرف";
     state.inventoryMovements.unshift(movement);
     if(!await persistState()){item.qty=previousQty;item.cost=costBefore;state.inventoryMovements.shift();renderInventory();return}
     renderInventory();toast(purchase?"تم تسجيل شراء البضاعة ✅":"تم تسجيل صرف البضاعة ✅");
@@ -2405,7 +2425,8 @@ $("inventorySearch")?.addEventListener("input",renderInventory);
 $("inventoryRefreshBtn")?.addEventListener("click",()=>{renderInventory();toast("تم تحديث المخزون")});
 $("inventoryPeriod")?.addEventListener("change",()=>{
   let custom=$("inventoryPeriod").value==="custom";
-  $("inventoryFromLabel").style.display=custom?"grid":"none";$("inventoryToLabel").style.display=custom?"grid":"none";
+  $("inventoryFromLabel").style.display=custom?"grid":"none";
+  $("inventoryToLabel").style.display=custom?"grid":"none";
   if(custom){let now=new Date(),monthStart=new Date(now.getFullYear(),now.getMonth(),1);$("inventoryFrom").value=monthStart.toISOString().slice(0,10);$("inventoryTo").value=now.toISOString().slice(0,10)}
   renderInventory();
 });
@@ -2420,7 +2441,8 @@ document.querySelector("#inventoryRows")?.addEventListener("click",async e=>{
   else if(button.dataset.inventoryEdit)inventoryItemModal(item);
   else openModal("حذف بضاعة من المخزن",`<p>هل تريد حذف <b>${esc(item.name)}</b> وسجل حركة الصنف؟</p>`,async()=>{
     let previousInventory=state.inventory.slice(),previousMovements=state.inventoryMovements.slice();
-    state.inventory=state.inventory.filter(x=>x.id!==item.id);state.inventoryMovements=state.inventoryMovements.filter(x=>x.itemId!==item.id);
+    state.inventory=state.inventory.filter(x=>x.id!==item.id);
+    state.inventoryMovements=state.inventoryMovements.filter(x=>x.itemId!==item.id);
     if(!await persistState()){state.inventory=previousInventory;state.inventoryMovements=previousMovements;renderInventory();return}
     renderInventory();toast("تم حذف البضاعة");
   });
@@ -2485,6 +2507,7 @@ function renderShifts(){
   $("shiftExpenses").textContent=money(expenseTotal);
   $("shiftNet").textContent=shiftUnlocked?money(salesTotal-expenseTotal):"🔒 مخفي";
   $("expenseRows").innerHTML=state.expenses.map(x=>`<tr><td>${fdt(x.createdAt)}</td><td>${esc(x.description)}</td><td>${money(x.amount)}</td><td>${esc(x.shiftId||"—")}</td><td>${state.shift&&x.shiftId===state.shift.id?`<button class="danger" data-expense-delete="${esc(x.id)}" style="padding:5px 9px">حذف</button>`:"—"}</td></tr>`).join("")||'<tr><td colspan="5">لا توجد مصروفات مسجلة</td></tr>';
+  let pieces=cur.reduce((sum,o)=>sum+(o.items||[]).reduce((s,i)=>s+(Number(i.qty)||0),0),0);
   let activeRow=state.shift?`<tr><td><b>${esc(state.shift.id)}</b></td><td>${fdt(state.shift.start)}</td><td><span style="color:var(--green)">مفتوح الآن</span></td><td>${cur.length}</td><td>${money(salesTotal)}</td><td>${money(expenseTotal)}</td><td>${shiftUnlocked?money(salesTotal-expenseTotal):"🔒 مخفي"}</td><td><button class="secondary" data-open-shift="${esc(state.shift.id)}" style="padding:5px 9px">عرض</button><button class="yellow" data-print-shift="${esc(state.shift.id)}" style="padding:5px 9px;margin-inline-start:5px">طباعة</button></td></tr>`:"";
   $("shiftRows").innerHTML=activeRow+state.shifts.map(s=>`<tr><td><b>${esc(s.id)}</b></td><td>${fdt(s.start)}</td><td>${s.end?fdt(s.end):"مفتوح"}</td><td>${s.count||0}</td><td>${money(s.total||0)}</td><td>${money(s.expenseTotal||0)}</td><td>${money(s.netTotal??((s.total||0)-(s.expenseTotal||0)))}</td><td><button class="secondary" data-open-shift="${esc(s.id)}" style="padding:5px 9px">عرض</button><button class="yellow" data-print-shift="${esc(s.id)}" style="padding:5px 9px;margin-inline-start:5px">طباعة</button></td></tr>`).join("")||(!activeRow?'<tr><td colspan="8">لا توجد شفتات مسجلة بعد</td></tr>':"");
   renderSalesPeriod();
@@ -2500,7 +2523,8 @@ $("salesPeriod")?.addEventListener("change",()=>{
   $("salesFromLabel").style.display=custom?"grid":"none";
   $("salesToLabel").style.display=custom?"grid":"none";
   if(custom){
-    let now=new Date(),monthStart=new Date(now.getFullYear(),now.getMonth(),1);
+    let now=new Date();
+    let monthStart=new Date(now.getFullYear(),now.getMonth(),1);
     $("salesFrom").value=monthStart.toISOString().slice(0,10);
     $("salesTo").value=now.toISOString().slice(0,10);
   }
@@ -2663,8 +2687,8 @@ $("importDataInp").onchange=async e=>{
       try{keys.forEach((k,i)=>localStorage.setItem(k,JSON.stringify(values[i])))}
       catch(error){keys.forEach((k,i)=>{try{if(old[i]===null)localStorage.removeItem(k);else localStorage.setItem(k,old[i])}catch{}});throw error}
     }
-    MENU=nextMenu;CATEGORIES=nextCategories;ZONES=nextZones;DRIVERS=nextDrivers;S=nextSettings;state=nextState;NEXTNO=nextNo;
-    syncDriversSelect();syncPosZones();renderCats();renderItems();renderCart();renderTracker();
+    MENU=nextMenu;CATEGORIES=nextCategories;ZONES=nextZones;DRIVERS=nextDrivers;S=Object.assign({deliveryFee:0},nextSettings);state=nextState;NEXTNO=nextNo;
+    syncSaleSettingInputs();syncDriversSelect();syncPosZones();renderCats();renderItems();renderCart();renderTracker();
     renderMenuMgr();renderZonesMgr();renderDriversMgr();renderShifts();renderReports();renderCustomers();renderInventory();
     initDrawerUI();initPrinterUI();renderCashierSelect();$("optReceipt").checked=S.printReceipt!==false;$("optKitchen").checked=S.printKitchen!==false;
     cloudScheduleSync();
@@ -2730,15 +2754,34 @@ $("search").oninput=renderItems;
 $("cart").onclick=e=>{let b=e.target.closest("[data-q]");if(!b)return;let x=cart.find(i=>i.key===b.dataset.k);if(!x)return;if(b.dataset.q==="p")x.qty++;if(b.dataset.q==="m")x.qty--;if(b.dataset.q==="x")x.qty=0;cart=cart.filter(i=>i.qty>0);renderCart()};
 $("clear").onclick=()=>{cart=[];renderCart()};
 $("type").onchange=()=>{
-  curFee=null;$("posZone").value="";
+  $("posZone").value="";
   if($("type").value==="دليفري"){
     let phone=phoneDigits($("phone").value),customer=state.customers.find(c=>phoneDigits(c.phone)===phone);
     let idx=customer?ZONES.findIndex(z=>z.name===customer.zoneName):-1;
-    if(idx>=0){$("posZone").value=String(idx);curFee=+ZONES[idx].fee}
+    if(idx>=0)$("posZone").value=String(idx);
   }
   renderCart();
 };
-$("discount").oninput=renderCart;
+$("discount").onchange=async()=>{
+  let percent=Number($("discount").value);
+  if(!Number.isInteger(percent)||percent<0||percent>100||percent%10!==0){toast("اختار خصم من 10% إلى 100%");$("discount").value=String(S.dailyDiscountPercent||0);return}
+  let previousDate=S.dailyDiscountDate,previousPercent=S.dailyDiscountPercent;
+  S.dailyDiscountDate=localDateKey();S.dailyDiscountPercent=percent;
+  if(!await saveSet()){
+    S.dailyDiscountDate=previousDate;S.dailyDiscountPercent=previousPercent;
+    $("discount").value=String(previousPercent||0);renderCart();return;
+  }
+  renderCart();
+};
+$("deliveryFee").oninput=renderCart;
+$("deliveryFee").onchange=async()=>{
+  let fee=Number($("deliveryFee").value);
+  if(!Number.isFinite(fee)||fee<0){toast("اكتب رسوم دليفري صحيحة");$("deliveryFee").value=String(S.deliveryFee||0);renderCart();return}
+  let previous=Number(S.deliveryFee)||0;
+  S.deliveryFee=fee;
+  if(!await saveSet()){S.deliveryFee=previous;$("deliveryFee").value=String(previous);renderCart();return}
+  renderCart();
+};
 $("finish").onclick=finishSale;
 $("modalCancel").onclick=()=>{
   let cancel=modalCancelAction;modalAction=null;modalCancelAction=null;$("modal").classList.remove("show");
@@ -2751,9 +2794,9 @@ $("modalOK").onclick=()=>{
 
 syncDriversSelect();
 /* ====== الطباعة ====== */
-const STATION={"البيتزا":"البيتزا والفطير","فطير حادق":"البيتزا والفطير","فطير حلو":"البيتزا والفطير","الكريب":"السندوتشات والكريب","سندوتشات فحم":"السندوتشات والكريب","الماريا":"السندوتشات والكريب","البرجر":"السندوتشات والكريب","حواوشي":"السندوتشات والكريب","الغربي - سوري وفرنساوي":"السندوتشات والكريب","وجبات الغربي":"السندوتشات والكريب","وجبات الشاورما العربي":"الشاورما","الشاورما بالوزن":"الشاورما","المشويات":"الجريل","وجبات شواية":"الجريل","الفتة":"المطبخ","الطواجن":"المطبخ","المقبلات الباردة":"المقبلات","المقبلات الساخنة":"المقبلات"};
+const STATION={"البيتزا":"البيتزا والفطير","الفطير":"البيتزا والفطير","فطير حادق":"البيتزا والفطير","فطير حلو":"البيتزا والفطير","الكريب":"السندوتشات والكريب","السندوتشات":"السندوتشات والكريب","سندوتشات الشاورما":"الشاورما","سندوتشات فحم":"السندوتشات والكريب","سندوتشات المشوي":"الجريل","الماريا":"السندوتشات والكريب","البرجر":"السندوتشات والكريب","حواوشي":"السندوتشات والكريب","الغربي - سوري وفرنساوي":"السندوتشات والكريب","وجبات الغربي":"السندوتشات والكريب","وجبات الشاورما العربي":"الشاورما","شاورما بالوزن":"الشاورما","الشاورما بالوزن":"الشاورما","مشويات":"الجريل","وجبات شواية":"الجريل","الصواني":"الجريل","المكرونات":"المطبخ","الفتة":"المطبخ","الطواجن":"المطبخ","المقبلات الباردة":"المقبلات","المقبلات الساخنة":"المقبلات"};
 function itemCat(i){if(i.c)return i.c;let m=MENU.find(x=>i.name===x.n||i.name.startsWith(x.n+" — "));return m?m.c:""}
-function stationOf(i){if(i.name.includes("شاورما"))return"الشاورما";return STATION[itemCat(i)]||"المطبخ"}
+function stationOf(i){let cat=itemCat(i);return STATION[cat]||(i.name.includes("شاورما")?"الشاورما":"المطبخ")}
 const FDT=new Intl.DateTimeFormat("ar-EG",{hour:"2-digit",minute:"2-digit",day:"numeric",month:"numeric"});
 const fdt=d=>FDT.format(new Date(d));
 function receiptHTML(o){
@@ -2764,16 +2807,17 @@ function receiptHTML(o){
   <div class="receipt-info">فاتورة #${o.no} · ${esc(o.type)}</div><div class="receipt-info">${fdt(o.date)}</div><div class="receipt-info">الكاشير: ${esc(o.cashier||"—")}</div>
   ${o.customer?`<div>العميل: ${esc(o.customer)}</div>`:""}${o.phone?`<div>تليفون: ${esc(o.phone)}</div>`:""}${addr?`<div>العنوان: ${esc(addr)}</div>`:""}<hr>
   <table class="receipt-table"><thead><tr><th>الصنف</th><th>الكمية</th><th>الإجمالي</th></tr></thead><tbody>${rows}</tbody></table><hr>
-  <div class="rw"><span>المجموع</span><span>${sub}</span></div>
-  ${o.fee?`<div class="rw"><span>التوصيل</span><span>${o.fee}</span></div>`:""}
-  ${o.disc?`<div class="rw"><span>خصم</span><span>-${o.disc}</span></div>`:""}
-  <div class="rw big"><span>الإجمالي</span><span>${o.total} ج.م</span></div>
+  <div class="rw"><span>المجموع</span><span>${money(sub)}</span></div>
+  ${o.type==="دليفري"?`<div class="rw"><span>التوصيل</span><span>${Number(o.fee)?money(o.fee):"مجاني"}</span></div>`:""}
+  ${o.disc?`<div class="rw"><span>خصم${o.discountPercent?" ("+o.discountPercent+"%)":""}</span><span>-${money(o.disc)}</span></div>`:""}
+  <div class="rw big"><span>الإجمالي</span><span>${money(o.total)}</span></div>
   <div>الدفع: ${esc(o.payment)}</div>${o.notes?`<div>ملاحظات: ${esc(o.notes)}</div>`:""}<hr><div class="tc">شكراً لزيارتكم</div></div>`;
 }
 function ticketHTML(o,title,items,extra){
   const lines=a=>a.map(i=>`<div class="kit">${i.qty} × ${esc(i.name)}</div>`).join("");
   return `<div class="tk"><div class="tc big">${esc(title)}</div><hr>
-  <div class="rw big"><span>#${o.no}</span><span>${esc(o.type)}</span></div><div>${fdt(o.date)}</div><hr>
+  <div class="rw big"><span>#${o.no}</span><span>${esc(o.type)}</span></div><div>${fdt(o.date)}</div>
+  ${o.customer?`<div>العميل: ${esc(o.customer)}</div>`:""}${o.zoneName?`<div>المنطقة: ${esc(o.zoneName)}</div>`:""}<hr>
   ${lines(items)}${extra?`<hr><div class="tc">— مقبلات —</div>${lines(extra)}`:""}
   ${o.notes?`<hr><div class="note">⚠ ${esc(o.notes)}</div>`:""}</div>`;
 }
@@ -2829,13 +2873,12 @@ async function boot(){
     let m=await g("menu"),ca=await g("categories"),z=await g("zones"),d=await g("drivers"),st=await g("settings"),sv=await g("state");
     CLOUD.base=await g("cloudBase")||null;
     CLOUD.version=Number(await g("cloudVersion"))||0;
-    if(!localStorage.getItem("rf_menu_image_v1")){
+    if(localStorage.getItem("rf_menu_image_v2")!=="1"){
       MENU=JSON.parse(JSON.stringify(DEFAULT_MENU));
       CATEGORIES=[...new Set(MENU.map(x=>x.c))];
       localStorage.setItem("rf_demo_menu_v5",JSON.stringify(MENU));
-      localStorage.setItem("rf_menu_image_v1","1");
-      dbPut("menu",MENU);
-      dbPut("categories",CATEGORIES);
+      if(!await dbPut("menu",MENU)||!await dbPut("categories",CATEGORIES))throw new Error("تعذر حفظ تحديث المنيو");
+      localStorage.setItem("rf_menu_image_v2","1");
     }else{
       if(m)MENU=m;else dbPut("menu",MENU);
       if(ca)CATEGORIES=[...new Set([...ca,...MENU.map(x=>x.c)])];else dbPut("categories",CATEGORIES);
@@ -2858,12 +2901,14 @@ async function boot(){
       let f=k=>{let v=localStorage.getItem("rf_fb_"+k);return v?JSON.parse(v):null};
       let m=f("menu"),ca=f("categories"),z=f("zones"),d=f("drivers"),st=f("settings"),sv=f("state"),ords=f("orders");
       CLOUD.base=f("cloudBase");
-      let savedCloudVersion=f("cloudVersion");CLOUD.version=Number(savedCloudVersion)||0;
-      if(!localStorage.getItem("rf_menu_image_v1")){
+      CLOUD.version=Number(f("cloudVersion"))||0;
+      if(localStorage.getItem("rf_menu_image_v2")!=="1"){
         MENU=JSON.parse(JSON.stringify(DEFAULT_MENU));
         CATEGORIES=[...new Set(MENU.map(x=>x.c))];
         localStorage.setItem("rf_demo_menu_v5",JSON.stringify(MENU));
-        localStorage.setItem("rf_menu_image_v1","1");
+        localStorage.setItem("rf_fb_menu",JSON.stringify(MENU));
+        localStorage.setItem("rf_fb_categories",JSON.stringify(CATEGORIES));
+        localStorage.setItem("rf_menu_image_v2","1");
       }else{
         if(m)MENU=m;if(z)ZONES=z;if(d)DRIVERS=d;if(st)S=Object.assign(S,st);
         if(ca)CATEGORIES=[...new Set([...ca,...MENU.map(x=>x.c)])];
@@ -2877,7 +2922,9 @@ async function boot(){
   if(!await archiveStarterDemoData())toast("⚠️ تعذر أرشفة بيانات العرض؛ لم يتم حذفها");
   syncNo();
   normalizeCashierSettings();
+  syncSaleSettingInputs();
   await saveSet();
+  scheduleDailyDiscountReset();
   initDrawerUI();initPrinterUI();
   renderCashierSelect();
   if("shiftPass" in S){delete S.shiftPass;saveSet()}
