@@ -2901,7 +2901,11 @@ function printOrder(o){
   if(S.printReceipt!==false)tickets.push({name:"فاتورة العميل",html:receiptHTML(o),text:receiptText(o)});
   if(S.printKitchen!==false)tickets.push({name:"تذكرة المطبخ",html:singleKitchenHTML(o),text:kitchenText(o)});
   if(!tickets.length)return Promise.resolve(false);
-  $("printArea").innerHTML=`<div class="print-order-sheet order-print-sheet">${tickets.map(ticket=>ticket.html).join("")}</div>`;
+  /* الريسيد والتذكرة كل واحد في صفّه: لو متوفرة جوه، نشطّ الورق الأول بعدها عشان المطبخ يبدأ صف تاني. */
+  let body=tickets.length>1
+    ? `<div style="break-after:page;page-break-after:always;margin:0;padding:0">${tickets[0].html}</div>`+tickets.slice(1).map(t=>t.html).join("")
+    : tickets.map(t=>t.html).join("");
+  $("printArea").innerHTML=`<div class="print-order-sheet order-print-sheet">${body}</div>`;
   /* Browser/Windows-driver printing preserves Arabic shaping, receipt widths and page breaks.
      Raw COM/USB is intentionally not used for order receipts because it only receives plain text. */
   return schedulePrint({forceBrowser:true,directJobs:tickets.map(ticket=>({title:ticket.name,text:ticket.text}))}).then(ok=>{
