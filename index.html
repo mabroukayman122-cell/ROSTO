@@ -2817,16 +2817,23 @@ function itemCat(i){if(i.c)return i.c;let m=MENU.find(x=>i.name===x.n||i.name.st
 function stationOf(i){let cat=itemCat(i);return STATION[cat]||(i.name.includes("شاورما")?"الشاورما":"المطبخ")}
 const FDT=new Intl.DateTimeFormat("ar-EG",{hour:"2-digit",minute:"2-digit",day:"numeric",month:"numeric"});
 const fdt=d=>FDT.format(new Date(d));
+function orderTypeInfo(o){
+  let t=o.type||"";
+  if(t==="دليفري")return{delivery:true,label:"دليفري"};
+  if(t==="استلام من الفرع")return{delivery:false,label:"استلام من الفرع"};
+  return{delivery:false,label:"تيك أواي"};
+}
 function receiptHTML(o){
+  let ti=orderTypeInfo(o);
   let rows=o.items.map(i=>`<tr><td class="receipt-name">${esc(i.name)}<small class="receipt-unit">سعر الوحدة: ${money(i.price)}</small></td><td class="receipt-qty">${i.qty}</td><td class="receipt-line-total">${money(i.price*i.qty)}</td></tr>`).join("");
   let sub=o.sub??o.items.reduce((a,i)=>a+i.price*i.qty,0);
-  let addr=o.address?((o.zoneName?o.zoneName+" - ":"")+o.address):"";
+  let addr=ti.delivery?((o.zoneName?o.zoneName+" - ":"")+(o.address||"")):"";
   return `<div class="tk cashier-receipt"><div class="receipt-header">ROSTO FIRE</div><div class="receipt-copy-label">فاتورة العميل</div><div class="tc receipt-info">روستو منور بأهله</div><hr>
-  <div class="receipt-info">فاتورة #${o.no} · ${esc(o.type)}</div><div class="receipt-info">${fdt(o.date)}</div><div class="receipt-info">الشفت: ${esc(o.shiftId||"—")}</div><div class="receipt-info">الكاشير: ${esc(o.cashier||"—")}</div>
+  <div class="receipt-info">فاتورة #${o.no} · ${esc(ti.label)}</div><div class="receipt-info">${fdt(o.date)}</div><div class="receipt-info">الشفت: ${esc(o.shiftId||"—")}</div><div class="receipt-info">الكاشير: ${esc(o.cashier||"—")}</div>
   ${o.customer?`<div>العميل: ${esc(o.customer)}</div>`:""}${o.phone?`<div>تليفون: ${esc(o.phone)}</div>`:""}${addr?`<div>العنوان: ${esc(addr)}</div>`:""}<hr>
   <table class="receipt-table"><thead><tr><th>الصنف</th><th>الكمية</th><th>الإجمالي</th></tr></thead><tbody>${rows}</tbody></table><hr>
   <div class="rw"><span>المجموع</span><span>${money(sub)}</span></div>
-  ${o.type==="دليفري"?`<div class="rw"><span>التوصيل</span><span>${Number(o.fee)?money(o.fee):"مجاني"}</span></div>`:""}
+  ${ti.delivery?`<div class="rw"><span>التوصيل</span><span>${Number(o.fee)?money(o.fee):"مجاني"}</span></div>`:""}
   ${o.disc?`<div class="rw"><span>خصم${o.discountPercent?" ("+o.discountPercent+"%)":""}</span><span>-${money(o.disc)}</span></div>`:""}
   <div class="rw big"><span>الإجمالي</span><span>${money(o.total)}</span></div>
   <div>الدفع: ${esc(o.payment)}</div>${o.notes?`<div>ملاحظات: ${esc(o.notes)}</div>`:""}<hr><div class="tc">شكراً لزيارتكم</div></div>`;
@@ -2869,19 +2876,20 @@ function singleKitchenHTML(o){
   let items=groups.map(([category,list])=>`<div class="cat-grp"><div class="cat-hd">${esc(category)}</div>${list.map(i=>`<div class="kit"><b class="kit-qty">${esc(i.qty)} ×</b>${esc(i.name)}</div>`).join("")}</div>`).join("");
   return `<div class="tk kitchen-ticket"><div class="ticket-header">تذكرة المطبخ</div><div class="kitchen-copy-label">للتحضير فقط — بدون أسعار</div><hr>
   <div class="rw big"><span>طلب #${esc(o.no)}</span><span>${esc(o.type||"—")}</span></div><div class="ticket-meta">${fdt(o.date)}</div>
-  <div class="ticket-meta">الشفت: ${esc(o.shiftId||"—")} · الكاشير: ${esc(o.cashier||"—")}</div><hr>
+  <div class="ticket-meta">الشفت: ${esc(o.shiftId||"—")} · الكاشير: ${esc(o.cashier||"—")}</div>${o.customer?`<div class="ticket-meta">العميل: ${esc(o.customer)}</div>`:""}<hr>
   ${items||'<div class="kit">لا توجد أصناف</div>'}${o.notes?`<hr><div class="note">⚠ ملاحظات: ${esc(o.notes)}</div>`:""}</div>`;
 }
 function compactPrintValue(value){return String(value??"—").replace(/[\r\n]+/g," ").replace(/\s+/g," ").trim()||"—"}
 function receiptText(o){
+  let ti=orderTypeInfo(o);
   let sub=o.sub??(o.items||[]).reduce((sum,item)=>sum+(Number(item.price)||0)*(Number(item.qty)||0),0);
-  let address=o.address?((o.zoneName?o.zoneName+" - ":"")+o.address):"";
-  let lines=["ROSTO FIRE","فاتورة العميل",`فاتورة #${compactPrintValue(o.no)} - ${compactPrintValue(o.type)}`,`التاريخ: ${fdt(o.date)}`,`الشفت: ${compactPrintValue(o.shiftId)}`,`الكاشير: ${compactPrintValue(o.cashier)}`];
+  let address=ti.delivery?((o.zoneName?o.zoneName+" - ":"")+(o.address||"")):"";
+  let lines=["ROSTO FIRE","فاتورة العميل",`فاتورة #${compactPrintValue(o.no)} - ${compactPrintValue(ti.label)}`,`التاريخ: ${fdt(o.date)}`,`الشفت: ${compactPrintValue(o.shiftId)}`,`الكاشير: ${compactPrintValue(o.cashier)}`];
   if(o.customer)lines.push(`العميل: ${compactPrintValue(o.customer)}`);
   if(o.phone)lines.push(`تليفون: ${compactPrintValue(o.phone)}`);
   if(address)lines.push(`العنوان: ${compactPrintValue(address)}`);
   lines.push("------------------------------",...(o.items||[]).map(item=>`${compactPrintValue(item.qty)} × ${compactPrintValue(item.name)} = ${money((Number(item.price)||0)*(Number(item.qty)||0))}`),"------------------------------",`المجموع: ${money(sub)}`);
-  if(o.type==="دليفري")lines.push(`التوصيل: ${Number(o.fee)?money(o.fee):"مجاني"}`);
+  if(ti.delivery)lines.push(`التوصيل: ${Number(o.fee)?money(o.fee):"مجاني"}`);
   if(o.disc)lines.push(`خصم: -${money(o.disc)}`);
   lines.push(`الإجمالي: ${money(o.total)}`,`الدفع: ${compactPrintValue(o.payment)}`);
   if(o.notes)lines.push(`ملاحظات: ${compactPrintValue(o.notes)}`);
