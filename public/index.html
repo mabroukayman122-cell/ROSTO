@@ -138,6 +138,8 @@ body>*:not(#printArea){display:none!important}
 .weekly-payroll-table th,.weekly-payroll-table td{border:1px solid #444;color:#000;padding:5px;text-align:right;font-size:10px}
 .tk{padding:3mm 2mm;break-inside:avoid;page-break-inside:avoid;font-size:13px;line-height:1.55;color:#000}
 #printArea .tk+.tk{break-before:page;page-break-before:always}
+#printArea .print-order-sheet .tk{break-inside:auto;page-break-inside:auto}
+#printArea .print-order-sheet .tk+.tk{break-before:auto;page-break-before:auto}
 .tk hr{border:0;border-top:1px dashed #000;margin:5px 0}
 .tk table{width:100%;min-width:0;border-collapse:collapse}
 .cashier-receipt{width:72mm;margin:0 auto;padding:2mm 1mm;font-size:12px;line-height:1.4}
@@ -149,6 +151,8 @@ body>*:not(#printArea){display:none!important}
 .rw{display:flex;justify-content:space-between;gap:8px}
 .kit{font-size:20px;font-weight:900;margin:5px 0}
 .note{font-size:15px;font-weight:700}
+.cat-hd{font-size:15px;font-weight:900;color:#000;margin:6px 0 4px;border-bottom:1px dashed #000;padding-bottom:2px}
+.cat-grp{margin-bottom:8px}
 .shift-summary{width:72mm;margin:0 auto;padding:2mm 1mm;font-size:12px;line-height:1.35}
 .shift-summary .shift-logo{font-size:20px;font-weight:900;letter-spacing:1px}
 .shift-summary .shift-title{font-size:14px;font-weight:800;margin-top:-2px}
@@ -1322,6 +1326,7 @@ function selectCountryIndex(idx){
   if(idx!==""&&ZONES[+idx]){
     let z=ZONES[+idx];
     sel.value=String(idx);
+    if($("#deliveryFee"))$("#deliveryFee").value=String(Math.max(0,Number(z.fee)||0));
     toast("📍 تم اختيار منطقة "+z.name);
   }else{
     sel.value="";
@@ -1696,6 +1701,7 @@ function renderZonesMgr(){
       <td style="white-space:nowrap">
         <button class="secondary" data-ze="${i}">تعديل الاسم</button>
         <button class="danger" data-zd="${i}">حذف</button>
+        <span style="margin-left:8px;color:var(--gold);font-size:12px">سعر:${z.fee||0} ج.م</span>
       </td>
     </tr>`).join(""):'<tr><td colspan="2">لا توجد بلاد مضافة بعد — اضغط "إضافة بلد / منطقة جديدة"</td></tr>';
 }
@@ -1703,13 +1709,15 @@ function zoneModal(idx,onSaved){
   let isNew=idx==null,z=isNew?{name:"",fee:0}:ZONES[idx];
   openModal(isNew?"➕ إضافة بلد / منطقة":"✏️ تعديل اسم المنطقة",`
     <label class="field">اسم البلد / المنطقة<input id="zName" value="${esc(z.name)}" placeholder="مثال: ميت غمر / أجا / السنبلاوين"></label>
+    <label class="field" style="margin-top:8px">سعر التوصيل الثابت (ج.م)<input id="zFee" type="number" min="0" step="1" value="${z.fee||0}" style="width:100%"></label>
   `,async()=>{
     let previous=ZONES.slice();
     let name=$("zName").value.trim();
     if(!name){toast("اكتب اسم البلد");return}
+    let fee=Number($("zFee").value)||0;
     let targetIdx=idx;
-    if(isNew){ZONES.push({name,fee:0});targetIdx=ZONES.length-1}
-    else ZONES[idx]={...ZONES[idx],name};
+    if(isNew){ZONES.push({name,fee});targetIdx=ZONES.length-1}
+    else ZONES[idx]={...ZONES[idx],name,fee};
     if(!await saveZones()){ZONES=previous;syncPosZones();renderZonesMgr();renderCart();return}
     syncPosZones();renderZonesMgr();renderCart();
     toast("تم حفظ المنطقة "+name+" ✅");
@@ -2835,11 +2843,56 @@ function kitchenList(o){
   return names.map(k=>ticketHTML(o,k+(k===appsStation?" + مقبلات":""),g[k],k===appsStation?apps:null));
 }
 function kitchenHTML(o){return kitchenList(o).join("")}
+/* --- NEW: تذكرة مطبخ موحدة — كل الأصناف في ورقة واحدة --- */
+function singleKitchenHTML(o){
+  // Group items by category
+  let g={};// category -> items
+  o.items.forEach(i=>{
+    let cat = i.c || (i.name.includes(" ")?i.name.split(" ")[0]:"");
+    if(!g[cat])g[cat]=[];//group by exact cat property first
+    g[cat].push(i);
+  });
+  // Build HTML: for each category, show header then items
+  let html = "";
+  // Get category order as they appear in menu (optional: could sort alphabetically)
+  let cats = Object.keys(g).filter(c=>g[c].length>0);
+  cats.forEach(catName=>{
+    html += `<div class="cat-grp"><div class="cat-hd">${esc(catName)}</div>`;
+    // Items in this category
+    let items = g[catName];
+    items.forEach(i=>{
+      // Handle variants if present (i.v is array of {s,p})
+      let names = [];
+      if(i.v && Array.isArray(i.v)){
+        // show all sizes or first? Let's show first size with note
+        names.push(`${i.qty} × ${esc(catName)} ${esc(i.n)} (${i.v.map(x=>x.s).join("/")})`);
+      }else{
+        names.push(`${i.qty} × ${esc(catName)} ${esc(i.name)}`);
+      }
+      html += `<div class="kit">${names.join("")}</div>`;
+    });
+    html += `</div>`;
+  });
+  /* Fallback: if no categories found, just list all items flat */
+  if(!cats.length){
+    const lines=a=>a.map(i=>`<div class="kit">${i.qty} × ${esc(i.name)}</div>`).join("");
+    return `<div class="tk"><div class="tc big">تذكرة المطبخ</div><hr>
+    <div class="rw big"><span>#${o.no}</span><span>${esc(o.type)}</span></div><div>${fdt(o.date)}</div>
+    ${o.customer?`<div>العميل: ${esc(o.customer)}</div>`:""}${o.zoneName?`<div>المنطقة: ${esc(o.zoneName)}</div>`:""}<hr>
+    ${lines(o.items)}${o.notes?`<hr><div class="note">⚠ ${esc(o.notes)}</div>`:""}</div>`;
+  }
+  return `<div class="tk"><div class="tc big">تذكرة المطبخ</div><hr>
+  <div class="rw big"><span>#${o.no}</span><span>${esc(o.type)}</span></div><div>${fdt(o.date)}</div>
+  ${o.customer?`<div>العميل: ${esc(o.customer)}</div>`:""}${o.zoneName?`<div>المنطقة: ${esc(o.zoneName)}</div>`:""}<hr>
+  ${html}${o.notes?`<hr><div class="note">⚠ ${esc(o.notes)}</div>`:""}</div>`;
+}
 function printOrder(o){
   $("printArea").classList.remove("weekly-report");
-  let h=(S.printReceipt!==false?receiptHTML(o):"")+(S.printKitchen!==false?kitchenHTML(o):"");
+  let h="";
+  if(S.printReceipt!==false)h+=receiptHTML(o);
+  if(S.printKitchen!==false)h+=singleKitchenHTML(o);
   if(!h)return;
-  $("printArea").innerHTML=h;
+  $("printArea").innerHTML=`<div class="print-order-sheet">${h}</div>`;
   schedulePrint();
 }
 $("optReceipt").onchange=async()=>{let old=S.printReceipt;S.printReceipt=$("optReceipt").checked;if(!await saveSet()){S.printReceipt=old;$("optReceipt").checked=old!==false}};
@@ -2849,7 +2902,7 @@ let pvOrder=null,pvShiftSummaryHTML=null;
 function showPreview(o){
   pvOrder=o;
   pvShiftSummaryHTML=null;
-  $("pvBody").innerHTML='<div class="pvp"><div class="cap">🧾 فاتورة العميل</div>'+receiptHTML(o)+'</div>'+kitchenList(o).map(t=>'<div class="pvp"><div class="cap">👨‍🍳 تذكرة المطبخ</div>'+t+'</div>').join("");
+  $("pvBody").innerHTML='<div class="pvp"><div class="cap">🧾 فاتورة العميل</div>'+receiptHTML(o)+'</div>'+'<div class="pvp"><div class="cap">👨‍🍳 تذكرة المطبخ</div>'+singleKitchenHTML(o)+'</div>';
   $("pvBg").classList.add("show");
 }
 $("pvClose").onclick=()=>{$("pvBg").classList.remove("show");pvShiftSummaryHTML=null};
