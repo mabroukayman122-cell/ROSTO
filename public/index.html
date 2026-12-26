@@ -3339,9 +3339,9 @@ function schedulePrint(options={}){
       ?options.directJobs.map(ticket=>({title:String(ticket.title||"طباعة"),text:String(ticket.text||"")}))
       :[{title:"طباعة",text:area.innerText||area.textContent||"ROSTO FIRE"}]
   };
-  /* 각 잡을 بشكل مستقل—طباعة واحدة مش بتوقف الثانية، حتى لو المستخدم أغلق نافذة الطباعة. */
-  runPrintJob(job).catch(()=>{});
-  return Promise.resolve(true);
+  /* كل إرسال بشكل مستقل—طباعة واحدة مش بتوقف الثانية، حتى لو المستخدم أغلق نافذة الطباعة.
+     بيرجع النتيجة الحقيقية (true/false) عشان رسالة النجاح/الفشل تكون صحيحة. */
+  return runPrintJob(job);
 }
 function printSlip(title,o){
   $("printArea").classList.remove("weekly-report");
