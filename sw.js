@@ -1,4 +1,4 @@
-const CACHE_NAME = "rosto-shell-v9";
+const CACHE_NAME = "rosto-shell-v10";
 const APP_SHELL = [
   "./",
   "./index.html",

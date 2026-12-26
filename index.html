@@ -1338,6 +1338,10 @@ function selectCountryIndex(idx){
     let z=ZONES[+idx];
     sel.value=String(idx);
     if($("#deliveryFee"))$("#deliveryFee").value=String(Math.max(0,Number(z.fee)||0));
+    let drvOk=!!z.driver&&DRIVERS.some(d=>d.id===z.driver);
+    let targetDrv=drvOk?z.driver:((DRIVERS.length===1&&!$("driver").value)?DRIVERS[0].id:$("driver").value);
+    if($("driver"))$("driver").value=targetDrv;
+    if(z.address&&$("address"))$("address").value=z.address;
     toast("📍 تم اختيار منطقة "+z.name);
   }else{
     sel.value="";
@@ -1706,29 +1710,36 @@ $("menuMgrRows").onclick=async e=>{
 };
 
 function renderZonesMgr(){
-  $("zonesRows").innerHTML=ZONES.length?ZONES.map((z,i)=>`
-    <tr>
-      <td><b>${esc(z.name)}</b></td>
+  $("zonesRows").innerHTML=ZONES.length?ZONES.map((z,i)=>{
+    let dn=z.driver?driverName(z.driver):"";
+    let extra=[dn?`سائق:${dn}`:"",z.address?`عنوان:${z.address}`:""].filter(Boolean).join(" · ");
+    return `<tr>
+      <td><b>${esc(z.name)}</b>${extra?`<div style="font-size:11px;color:#8b94a1">${esc(extra)}</div>`:""}</td>
       <td style="white-space:nowrap">
-        <button class="secondary" data-ze="${i}">تعديل الاسم</button>
+        <button class="secondary" data-ze="${i}">تعديل</button>
         <button class="danger" data-zd="${i}">حذف</button>
         <span style="margin-left:8px;color:var(--gold);font-size:12px">سعر:${z.fee||0} ج.م</span>
       </td>
-    </tr>`).join(""):'<tr><td colspan="2">لا توجد بلاد مضافة بعد — اضغط "إضافة بلد / منطقة جديدة"</td></tr>';
+    </tr>`;
+  }).join(""):'<tr><td colspan="2">لا توجد بلاد مضافة بعد — اضغط "إضافة بلد / منطقة جديدة"</td></tr>';
 }
 function zoneModal(idx,onSaved){
-  let isNew=idx==null,z=isNew?{name:"",fee:0}:ZONES[idx];
-  openModal(isNew?"➕ إضافة بلد / منطقة":"✏️ تعديل اسم المنطقة",`
+  let isNew=idx==null,z=isNew?{name:"",fee:0,driver:"",address:""}:ZONES[idx];
+  openModal(isNew?"➕ إضافة بلد / منطقة":"✏️ تعديل المنطقة",`
     <label class="field">اسم البلد / المنطقة<input id="zName" value="${esc(z.name)}" placeholder="مثال: ميت غمر / أجا / السنبلاوين"></label>
     <label class="field" style="margin-top:8px">سعر التوصيل الثابت (ج.م)<input id="zFee" type="number" min="0" step="1" value="${z.fee||0}" style="width:100%"></label>
+    <label class="field" style="margin-top:8px">السائق الافتراضي (اختياري)<select id="zDriver"><option value="">— بدون —</option>${DRIVERS.map(d=>`<option value="${esc(d.id)}" ${z.driver===d.id?"selected":""}>${esc(d.name)}</option>`).join("")}</select></label>
+    <label class="field" style="margin-top:8px">عنوان افتراضي للمنطقة (اختياري)<input id="zAddress" value="${esc(z.address||"")}" placeholder="يُملأ تلقائيًا عند اختيار المنطقة" style="width:100%"></label>
   `,async()=>{
     let previous=ZONES.slice();
     let name=$("zName").value.trim();
     if(!name){toast("اكتب اسم البلد");return}
     let fee=Number($("zFee").value)||0;
+    let driver=$("zDriver").value||"";
+    let address=$("zAddress").value.trim();
     let targetIdx=idx;
-    if(isNew){ZONES.push({name,fee});targetIdx=ZONES.length-1}
-    else ZONES[idx]={...ZONES[idx],name,fee};
+    if(isNew){ZONES.push({name,fee,driver,address});targetIdx=ZONES.length-1}
+    else ZONES[idx]={...ZONES[idx],name,fee,driver,address};
     if(!await saveZones()){ZONES=previous;syncPosZones();renderZonesMgr();renderCart();return}
     syncPosZones();renderZonesMgr();renderCart();
     toast("تم حفظ المنطقة "+name+" ✅");
@@ -2773,13 +2784,12 @@ $("search").oninput=renderItems;
 $("cart").onclick=e=>{let b=e.target.closest("[data-q]");if(!b)return;let x=cart.find(i=>i.key===b.dataset.k);if(!x)return;if(b.dataset.q==="p")x.qty++;if(b.dataset.q==="m")x.qty--;if(b.dataset.q==="x")x.qty=0;cart=cart.filter(i=>i.qty>0);renderCart()};
 $("clear").onclick=()=>{cart=[];renderCart()};
 $("type").onchange=()=>{
-  $("posZone").value="";
-  if($("type").value==="دليفري"){
-    let phone=phoneDigits($("phone").value),customer=state.customers.find(c=>phoneDigits(c.phone)===phone);
-    let idx=customer?ZONES.findIndex(z=>z.name===customer.zoneName):-1;
-    if(idx>=0)$("posZone").value=String(idx);
-  }
-  renderCart();
+  let isDel=$("type").value==="دليفري";
+  if(!isDel){ $("posZone").value=""; renderCart(); return; }
+  let phone=phoneDigits($("phone").value),customer=state.customers.find(c=>phoneDigits(c.phone)===phone);
+  let idx=customer?ZONES.findIndex(z=>z.name===customer.zoneName):-1;
+  if(idx>=0){ selectCountryIndex(idx); }
+  else { $("posZone").value=""; if($("deliveryFee"))$("deliveryFee").value=String(Math.max(0,Number(S.deliveryFee)||0)); renderCart(); }
 };
 $("discount").onchange=async()=>{
   let percent=Number($("discount").value);
