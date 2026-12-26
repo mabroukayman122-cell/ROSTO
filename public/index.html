@@ -853,7 +853,7 @@ async function cloudSaveLocalPayload(payload){
     try{keys.forEach((key,i)=>localStorage.setItem(key,JSON.stringify(values[i])))}
     catch(error){keys.forEach((key,i)=>{try{if(previous[i]===null)localStorage.removeItem(key);else localStorage.setItem(key,previous[i])}catch{}});throw error}
   }
-  MENU=next.menu;CATEGORIES=next.categories;ZONES=next.zones;DRIVERS=next.drivers;S=Object.assign({deliveryFee:0},next.settings);state=next.state;NEXTNO=nextNo;
+  MENU=next.menu;CATEGORIES=next.categories;ZONES=next.zones;DRIVERS=next.drivers;S=Object.assign({deliveryFee:0, printReceipt: true, printKitchen: true},next.settings);state=next.state;NEXTNO=nextNo;
   normalizeEmployeeState();normalizeCashierSettings();syncSaleSettingInputs();shiftUnlocked=false;
   syncDriversSelect();syncPosZones();renderCats();renderItems();renderCart();renderTracker();renderShifts();renderReports();renderCustomers();
   renderMenuMgr();renderZonesMgr();renderDriversMgr();renderEmployees();renderInventory();initDrawerUI();initPrinterUI();renderCashierSelect();
@@ -2705,7 +2705,7 @@ $("importDataInp").onchange=async e=>{
       try{keys.forEach((k,i)=>localStorage.setItem(k,JSON.stringify(values[i])))}
       catch(error){keys.forEach((k,i)=>{try{if(old[i]===null)localStorage.removeItem(k);else localStorage.setItem(k,old[i])}catch{}});throw error}
     }
-    MENU=nextMenu;CATEGORIES=nextCategories;ZONES=nextZones;DRIVERS=nextDrivers;S=Object.assign({deliveryFee:0},nextSettings);state=nextState;NEXTNO=nextNo;
+    MENU=nextMenu;CATEGORIES=nextCategories;ZONES=nextZones;DRIVERS=nextDrivers;S=Object.assign({deliveryFee:0, printReceipt: true, printKitchen: true},nextSettings);state=nextState;NEXTNO=nextNo;
     syncSaleSettingInputs();syncDriversSelect();syncPosZones();renderCats();renderItems();renderCart();renderTracker();
     renderMenuMgr();renderZonesMgr();renderDriversMgr();renderShifts();renderReports();renderCustomers();renderInventory();
     initDrawerUI();initPrinterUI();renderCashierSelect();$("optReceipt").checked=S.printReceipt!==false;$("optKitchen").checked=S.printKitchen!==false;
