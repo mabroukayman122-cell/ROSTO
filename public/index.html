@@ -2901,9 +2901,9 @@ function printOrder(o){
   if(S.printReceipt!==false)tickets.push({name:"فاتورة العميل",html:receiptHTML(o),text:receiptText(o)});
   if(S.printKitchen!==false)tickets.push({name:"تذكرة المطبخ",html:singleKitchenHTML(o),text:kitchenText(o)});
   if(!tickets.length)return Promise.resolve(false);
-  /* الريسيد والتذكرة كل واحد في صفّه: لو متوفرة جوه، نشطّ الورق الأول بعدها عشان المطبخ يبدأ صف تاني. */
+  /* الفاتورة والتذكرة كل واحدة في صفّها: المطبخ بيدخل صف تاني صراحةً (break-before) حتى لو المتصفح/الطابعة بتمسك break-after. */
   let body=tickets.length>1
-    ? `<div style="break-after:page;page-break-after:always;margin:0;padding:0">${tickets[0].html}</div>`+tickets.slice(1).map(t=>t.html).join("")
+    ? tickets[0].html + tickets.slice(1).map(t=>`<div style="break-before:page;page-break-before:always;margin:0;padding:0">${t.html}</div>`).join("")
     : tickets.map(t=>t.html).join("");
   $("printArea").innerHTML=`<div class="print-order-sheet order-print-sheet">${body}</div>`;
   /* Browser/Windows-driver printing preserves Arabic shaping, receipt widths and page breaks.
