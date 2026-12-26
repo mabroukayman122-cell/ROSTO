@@ -494,6 +494,7 @@ body>*:not(#printArea){display:none!important}
         <label style="display:inline-flex;gap:6px;align-items:center"><input type="checkbox" id="optKitchen"> طباعة تذكرة مطبخ موحّدة</label>
         <button class="secondary" id="testPrintBtn">🖨 طباعة تجريبية (معاينة)</button>
       </div>
+      <div class="footnote" style="margin-top:6px">طباعة تذكرة المطبخ بتحط إيصال العميل معاها تلقائيًا.</div>
       <div class="toolbar" style="border-top:1px solid var(--line);padding-top:12px;margin-top:12px">
         <b>🖨️ طباعة الفواتير:</b>
         <select id="printerMode" title="فواتير الطلبات تستخدم تعريف طابعة Windows فقط" disabled><option value="browser">طابعة Windows الافتراضية (USB)</option></select>
@@ -2906,8 +2907,12 @@ function kitchenText(o){
 function printOrder(o){
   $("printArea").classList.remove("weekly-report");
   let tickets=[];
-  if(S.printReceipt!==false)tickets.push({name:"فاتورة العميل",html:receiptHTML(o),text:receiptText(o)});
-  if(S.printKitchen!==false)tickets.push({name:"تذكرة المطبخ",html:singleKitchenHTML(o),text:kitchenText(o)});
+  let showReceipt=S.printReceipt!==false;
+  let showKitchen=S.printKitchen!==false;
+  /* لو المطبخ مطلوب، إيصال العميل بيتطبع معاه تلقائيًا (مش بنسمح بتذكرة مطبخ لوحده). */
+  if(showKitchen)showReceipt=true;
+  if(showReceipt)tickets.push({name:"فاتورة العميل",html:receiptHTML(o),text:receiptText(o)});
+  if(showKitchen)tickets.push({name:"تذكرة المطبخ",html:singleKitchenHTML(o),text:kitchenText(o)});
   if(!tickets.length)return Promise.resolve(false);
   /* الفاتورة والتذكرة كل واحدة في صفّها: المطبخ بيدخل صف تاني صراحةً (break-before) حتى لو المتصفح/الطابعة بتمسك break-after. */
   let body=tickets.length>1
