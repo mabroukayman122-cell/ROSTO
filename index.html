@@ -3305,7 +3305,6 @@ async function printDirect(text){
 }
 /* Print jobs are captured immediately and executed one-by-one. This prevents a fast second sale
    from replacing the first receipt while the printer is still busy. */
-let PRINT_QUEUE=Promise.resolve();
 function nextPaint(){return new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)))}
 async function runPrintJob(job){
   let area=$("printArea");
@@ -3314,8 +3313,14 @@ async function runPrintJob(job){
   area.style.display="block";
   try{
     await nextPaint();
-    if(typeof window.print!=="function")throw new Error("print-unavailable");
-    window.print();
+    if(job.forceBrowser){
+      if(typeof window.print!=="function")throw new Error("print-unavailable");
+      window.print();
+    }else{
+      for(let dj of job.directJobs){
+        await printDirect(dj.text+"\f");
+      }
+    }
     return true;
   }catch(error){
     toast("⚠️ تعذرت الطباعة؛ تحقق من إعدادات الطابعة والمتصفح");
@@ -3334,9 +3339,9 @@ function schedulePrint(options={}){
       ?options.directJobs.map(ticket=>({title:String(ticket.title||"طباعة"),text:String(ticket.text||"")}))
       :[{title:"طباعة",text:area.innerText||area.textContent||"ROSTO FIRE"}]
   };
-  let queued=PRINT_QUEUE.then(()=>runPrintJob(job),()=>runPrintJob(job));
-  PRINT_QUEUE=queued.catch(()=>false);
-  return queued;
+  /* 각 잡을 بشكل مستقل—طباعة واحدة مش بتوقف الثانية، حتى لو المستخدم أغلق نافذة الطباعة. */
+  runPrintJob(job).catch(()=>{});
+  return Promise.resolve(true);
 }
 function printSlip(title,o){
   $("printArea").classList.remove("weekly-report");
@@ -3377,7 +3382,6 @@ async function rawKick(){
   }catch(e){toast("⚠️ فشل فتح الدرج: "+((e&&(e.name||e.message))||"خطأ"))}
   return false;
 }
-let DQ=Promise.resolve();
 function kickDrawer(why,o){
   let m=S.drawerMode||"driver";
   if(m==="off")return;
@@ -3387,10 +3391,8 @@ function kickDrawer(why,o){
     else if(why==="sale"&&o&&S.printReceipt===false&&S.printKitchen===false)printSlip("بيع - فتح درج النقد",o);
     return;
   }
-  /* The cash drawer and printer may share the same serial/USB device. Keep both on one line. */
-  let queued=PRINT_QUEUE.then(rawKick,rawKick);
-  PRINT_QUEUE=queued.catch(()=>false);
-  DQ=queued.then(ok=>{if(why==="test")toast(ok?"✅ اتبعت أمر فتح الدرج":"⚠️ الدرج ما اتفتحش، راجع الربط")}).catch(()=>{});
+  /* الدرج والطابعة قد يشتركان نفس الجهاز السيريال/يو إس بي—ننفذ direkt بدون انتظار الطابور. */
+  rawKick().then(ok=>{if(why==="test")toast(ok?"✅ اتبعت أمر فتح الدرج":"⚠️ الدرج ما اتفتحش، راجع الربط")}).catch(()=>{});
 }
 function initDrawerUI(){
   $("drawerMode").value=S.drawerMode||"driver";
@@ -3413,8 +3415,6 @@ $("pairDrawerBtn").onclick=async()=>{
 };
 
 async function detectPrinterStatus(){
-  $("printerStatus").textContent="الطابعة: طابعة Windows الافتراضية";
-  return;
   let mode=S.printerMode||"browser";
   if(mode==="browser"){$("printerStatus").textContent="الطابعة: وضع المتصفح";return}
   if(mode==="serial"){
@@ -3429,8 +3429,7 @@ async function detectPrinterStatus(){
 }
 function initPrinterUI(){
   let wasDirect=S.printerMode==="serial"||S.printerMode==="usb";
-  S.printerMode="browser";
-  $("printerMode").value="browser";
+  $("printerMode").value=S.printerMode||"browser";
   $("printerBaud").value="9600";
   if(wasDirect)saveSet();
   detectPrinterStatus();
