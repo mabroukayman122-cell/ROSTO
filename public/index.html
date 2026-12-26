@@ -1337,7 +1337,8 @@ function selectCountryIndex(idx){
   if(idx!==""&&ZONES[+idx]){
     let z=ZONES[+idx];
     sel.value=String(idx);
-    if($("#deliveryFee"))$("#deliveryFee").value=String(Math.max(0,Number(z.fee)||0));
+    if($("deliveryFee"))$("deliveryFee").value=String(Math.max(0,Number(z.fee)||0));
+    S.deliveryFee=Math.max(0,Number(z.fee)||0);
     let drvOk=!!z.driver&&DRIVERS.some(d=>d.id===z.driver);
     let targetDrv=drvOk?z.driver:((DRIVERS.length===1&&!$("driver").value)?DRIVERS[0].id:$("driver").value);
     if($("driver"))$("driver").value=targetDrv;
